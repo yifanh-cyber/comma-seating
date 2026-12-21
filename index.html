@@ -289,7 +289,10 @@ body.moving .seat.swapok::after{content:'⇄';position:absolute;top:0;right:3px;
     border-radius:4px;background:#DDD}
   .handle b{font-size:13.5px;font-weight:900}
   .handle em{font-style:normal;font-size:11.5px;color:#9A9A9A}
-  .handle .arrow{margin-left:auto;font-size:13px;color:#9A9A9A;transition:.26s}
+  /* 抽屜打開時右下角的縮放鈕整個被蓋住，所以把「全覽」也放一份在永遠看得到的握把上 */
+  .handle .hfit{margin-left:auto;font-size:11px;font-weight:800;color:var(--ink);
+    border:1px solid var(--line);border-radius:999px;padding:5px 11px;background:#fff}
+  .handle .arrow{font-size:13px;color:#9A9A9A;transition:.26s}
   body.sheet .handle .arrow{transform:rotate(180deg)}
   .handle .wcount{background:var(--red);color:#fff;font-size:11px;font-weight:900;
     padding:2px 8px;border-radius:999px}
@@ -335,9 +338,13 @@ body.moving .seat.swapok::after{content:'⇄';position:absolute;top:0;right:3px;
 .whyrow{display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 0}
 .whyrow b{margin-left:auto;font-weight:900}
 .whyrow s{text-decoration:none;color:#9A9A9A;font-size:11px}
-.whysel{font-size:10.5px;color:#777;border:1px solid var(--line);border-radius:6px;
-  padding:1px 3px;background:#fff;max-width:96px}
+/* 未到原因自己佔一行（同 .prow.trow 的作法），才有空間打字 */
+.prow.none{flex-wrap:wrap;row-gap:7px}
+.whysel{flex:1 0 100%;font-size:11.5px;color:#777;border:1px solid var(--line);border-radius:7px;
+  padding:6px 9px;background:#fff;font-family:inherit}
+.whysel::placeholder{color:#BDBDBD}
 .whysel.set{color:var(--red);border-color:#F3C0C5;background:#FFF4F5;font-weight:700}
+.whysel:focus{outline:none;border-color:var(--red);background:#fff;color:var(--ink);font-weight:500}
 
 /* ---- 投影模式：給全場看的，資訊越少越好 ---- */
 #castExit{display:none;position:fixed;right:14px;top:14px;z-index:300}
@@ -395,6 +402,7 @@ body.cast .legend{font-size:13px;padding:10px 14px}
       <b>報到台</b>
       <span class="wcount" id="hCount">0</span>
       <em id="hText">待入座</em>
+      <button class="hfit" id="hFit" title="收起報到台並回到全覽">全覽</button>
       <span class="arrow">▲</span>
     </div>
 
@@ -1149,8 +1157,10 @@ function renderBranchUI(){
 }
 
 /* ===================== 統計 ===================== */
-const WHYS=['請假','臨時有事','家長未回覆','聯絡不上','已告知不出席','其他'];
+/* 未到原因是自由打字的，統整時照人數多的排前面，「未註記」固定擺最後 */
 const pct=(a,b)=>b?Math.round(a/b*100):0;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function renderStat(){
   const all=S.parents, n=all.length;
   const ci=all.filter(p=>p.checkedIn);
@@ -1190,9 +1200,10 @@ function renderStat(){
   const absent=all.filter(p=>!p.checkedIn);
   const tally={};
   absent.forEach(p=>{const w=p.why||'未註記';tally[w]=(tally[w]||0)+1;});
-  const keys=WHYS.concat('未註記').filter(k=>tally[k]);
+  const keys=Object.keys(tally).sort((a,b)=>
+    (a==='未註記')-(b==='未註記')||tally[b]-tally[a]||a.localeCompare(b,'zh-Hant'));
   $('#whyBox').innerHTML=absent.length
-    ? keys.map(k=>`<div class="whyrow"><s>${k}</s><b>${tally[k]}</b></div>`).join('')
+    ? keys.map(k=>`<div class="whyrow"><s>${esc(k)}</s><b>${tally[k]}</b></div>`).join('')
     : (n?'<p class="hint">全部都到了</p>':'<p class="hint">尚無名單</p>');
 
   $$('#payBox [data-find]').forEach(e=>e.onclick=()=>findPerson(e.dataset.find));
@@ -1218,10 +1229,9 @@ function renderList(){
     meta.push(p.branch||'未分校');
     if(st==='seated')meta.push(`<span class="sc" data-find="${p.id}">${mainSeatCode(p.id)}</span>`);
     if(st!=='none')meta.push(`${p.count||1} 位`);
-    if(st==='none')meta.push(`<select class="whysel${p.why?' set':''}" data-why="${p.id}">`
-      +`<option value="">未到原因…</option>`
-      +WHYS.map(w=>`<option value="${w}"${p.why===w?' selected':''}>${w}</option>`).join('')
-      +`</select>`);
+    /* 未到原因是打字的，塞在分校後面會被截掉，所以獨立一行佔滿整列 */
+    const why=st==='none'?`<input class="whysel${p.why?' set':''}" data-why="${p.id}"
+      placeholder="未到原因…（直接打字）" value="${esc(p.why||'')}" maxlength="40">`:'';
     const pay=`<button class="pay${p.paid?' on':''}" data-act="pay" data-id="${p.id}" title="繳費狀態">$</button>`;
     let right;
     if(st==='none'){
@@ -1236,7 +1246,7 @@ function renderList(){
     return `<div class="prow ${st}${picked===p.id?' picked':''}" data-id="${p.id}" style="--c:${c}"
       ${st!=='none'?'draggable="true"':''}>
       <div class="pinfo"><div class="pname"><i></i>${label(p)}</div>
-      <div class="pmeta">${meta.join('　·　')}</div></div>${right}</div>`;
+      <div class="pmeta">${meta.join('　·　')}</div></div>${right}${why}</div>`;
   }).join('');
   wireList();
 }
@@ -1265,12 +1275,16 @@ function wireList(){
     commit();
   });
   $$('#plist [data-find]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();findPerson(e.dataset.find);});
-  $$('#plist [data-why]').forEach(sel=>{
-    sel.onclick=e=>e.stopPropagation();
-    sel.onchange=e=>{
+  /* 未到原因直接打字。只在打完（離開欄位或按 Enter）才存，邊打邊 commit 會重畫整張名單、游標就跑掉了 */
+  $$('#plist [data-why]').forEach(inp=>{
+    inp.onclick=e=>e.stopPropagation();
+    inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')inp.blur();};
+    inp.onchange=e=>{
       e.stopPropagation();
-      const p=P(sel.dataset.why);if(!p)return;
-      if(sel.value)p.why=sel.value;else delete p.why;
+      const p=P(inp.dataset.why);if(!p)return;
+      const v=inp.value.trim();
+      if(v===(p.why||''))return;
+      if(v)p.why=v;else delete p.why;
       commit();
     };
   });
@@ -1545,6 +1559,9 @@ function wireStage(){
       return;
     }
     if(e.target.closest('.table'))return;
+    /* 手指／觸控筆單指不平移 —— 平板上點名字、點座位時很容易帶著整張圖跑。
+       要移動畫面請用兩指（雙指同時縮放＋平移），滑鼠則維持直接拖曳 */
+    if(e.pointerType==='touch'||e.pointerType==='pen'){drag=false;return;}
     drag=true;moved=false;sx=e.clientX;sy=e.clientY;ox=view.x;oy=view.y;
   });
   st.addEventListener('pointermove',e=>{
@@ -1555,8 +1572,10 @@ function wireStage(){
       const nz=Math.min(2.5,Math.max(.12,pinch.z*(d/pinch.d)));
       const r=st.getBoundingClientRect();
       const mx=pinch.cx-r.left,my=pinch.cy-r.top;
-      view.x=mx-(mx-pinch.vx)*(nz/pinch.z);
-      view.y=my-(my-pinch.vy)*(nz/pinch.z);
+      /* 兩指一起移動也要跟著平移，不然雙指只能縮放、畫面搬不動 */
+      const ncx=(a.x+b.x)/2, ncy=(a.y+b.y)/2;
+      view.x=mx-(mx-pinch.vx)*(nz/pinch.z)+(ncx-pinch.cx);
+      view.y=my-(my-pinch.vy)*(nz/pinch.z)+(ncy-pinch.cy);
       view.z=nz;applyView();return;
     }
     if(!drag)return;
@@ -1791,6 +1810,8 @@ function goto(go){
   if(window.innerWidth<=860)document.body.classList.add('sheet');
 }
 $('#handle').onclick=()=>document.body.classList.toggle('sheet');
+/* 握把上的全覽：先收起抽屜再縮放，不然 fit() 算進去的舞台高度是被蓋住的那一塊 */
+$('#hFit').onclick=e=>{e.stopPropagation();document.body.classList.remove('sheet');fit();};
 $('#q').oninput=renderList;
 /* 搜尋框按 Enter：只剩一位已入座的人就直接跳到他的座位 */
 $('#q').onkeydown=e=>{

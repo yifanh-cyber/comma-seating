@@ -273,7 +273,10 @@ body.moving .seat.swapok::after{content:'⇄';position:absolute;top:0;right:3px;
 
 /* ===== mobile ===== */
 .fab{display:none}
-@media (max-width:860px){
+/* 平板（iPad 橫放 1024、11"/12.9" Pro）也走抽屜版面：右邊那條 360px 的報到台會把座位表
+   擠到要左右滑才看得完。pointer:coarse 只認觸控裝置，筆電接滑鼠的不受影響。
+   JS 要判斷版面時請用 mobile()，它直接問 CSS，不要再寫一次這個條件 */
+@media (max-width:860px),(max-width:1400px) and (pointer:coarse){
   .topbar{height:50px;padding:0 10px;gap:8px}
   .brand small{display:none}
   .shell{display:block;height:calc(100% - 50px);position:relative}
@@ -652,6 +655,9 @@ let editing=false, selId=null, picked=null, pickKind='p', filter='all', bfilter=
 
 /* ===================== 工具 ===================== */
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+/* 現在是不是抽屜版面（手機／平板）—— 直接問 CSS：握把只有抽屜版面才顯示。
+   斷點只寫在 CSS 那一處，JS 不要再寫一次，不然兩邊會偷偷不一致 */
+const mobile=()=>getComputedStyle($('#handle')).display!=='none';
 const key=(t,i)=>t+':'+i;
 const uid=()=>Math.random().toString(36).slice(2,9);
 const P=id=>S.parents.find(p=>p.id===id);
@@ -1014,20 +1020,23 @@ function renderStage(){
   room.style.cssText=`left:${rb.x}px;top:${rb.y}px;width:${rb.w}px;height:${rb.h}px`;
   w.appendChild(room);
 
+  /* 螢幕條／講台／入口都對齊桌子的範圍，不要用房間寬度的比例 —— 房間左右各留了
+     三百多 px 空地，照比例擺會把畫面撐寬，平板上就得左右滑才看得完 */
+  const tb=tableBox();
   const sb=document.createElement('div');
   sb.className='screenbar';
-  sb.style.cssText=`left:${L.room.w*.18}px;top:30px;width:${L.room.w*.5}px;height:12px`;
+  sb.style.cssText=`left:${tb.x+tb.w*.08}px;top:30px;width:${tb.w*.84}px;height:12px`;
   w.appendChild(sb);
 
   const pod=document.createElement('div');
   pod.className='podium';
-  pod.style.cssText=`left:${L.room.w*.42}px;top:68px;width:170px;height:48px`;
+  pod.style.cssText=`left:${tb.x+tb.w/2-85}px;top:68px;width:170px;height:48px`;
   pod.textContent='講台';
   w.appendChild(pod);
 
   const dm=document.createElement('div');
   dm.className='doormark';
-  dm.style.cssText=`left:${L.room.w-300}px;top:${L.room.h-42}px`;
+  dm.style.cssText=`left:${tb.x+tb.w-86}px;top:${tb.y+tb.h+8}px`;
   dm.textContent='入口 ▲';
   w.appendChild(dm);
 
@@ -1209,6 +1218,21 @@ function renderStat(){
   $$('#payBox [data-find]').forEach(e=>e.onclick=()=>findPerson(e.dataset.find));
 }
 
+let whyT=null, whyDirty=false;
+function saveWhy(){clearTimeout(whyT);if(!whyDirty)return;whyDirty=false;commit();}
+/* 正在打字的那一格未到原因：每次重畫都要把游標放回去，不然同步一進來（3.5 秒一次）
+   整張名單被換掉，打到一半的字就沒了 */
+function keepWhyFocus(box,run){
+  const ae=document.activeElement;
+  const k=ae&&ae.classList&&ae.classList.contains('whysel')
+    ? {id:ae.dataset.why,pos:ae.selectionStart} : null;
+  run();
+  if(!k)return;
+  const el=box.querySelector(`[data-why="${k.id}"]`);
+  if(!el)return;
+  el.focus();
+  try{el.setSelectionRange(k.pos,k.pos);}catch(e){}
+}
 function renderList(){
   const q=$('#q').value.trim().toLowerCase(), box=$('#plist');
   let rows=S.parents.map(p=>({p,st:statusOf(p)}))
@@ -1224,6 +1248,7 @@ function renderList(){
       : `<div class="empty">還沒有名單<br>請到 <b>名單</b> 分頁匯入家長<br><br>也可以現場直接新增</div>`;
     return;
   }
+  keepWhyFocus(box,()=>{
   box.innerHTML=rows.map(({p,st})=>{
     const c=bcolor(p.branch), meta=[];
     meta.push(p.branch||'未分校');
@@ -1249,6 +1274,7 @@ function renderList(){
       <div class="pmeta">${meta.join('　·　')}</div></div>${right}${why}</div>`;
   }).join('');
   wireList();
+  });
 }
 
 function wireList(){
@@ -1263,30 +1289,33 @@ function wireList(){
         p.checkedIn=true;p.checkinAt=Date.now();
         setPick(p.id);
         banner(`${label(p)}（${p.count||1} 位）已報到 — 點座位入座${suggestTxt(p.id)}`);
-        if(window.innerWidth<=860)document.body.classList.remove('sheet');
+        if(mobile())document.body.classList.remove('sheet');
         break;
       case 'uncheck':unseat(p.id);p.checkedIn=false;p.checkinAt=null;if(picked===p.id)clearPick();break;
       case 'unseat':
         unseat(p.id);setPick(p.id);
         banner(`${label(p)} 已離席 — 點座位重新安排${suggestTxt(p.id)}`);
-        if(window.innerWidth<=860)document.body.classList.remove('sheet');
+        if(mobile())document.body.classList.remove('sheet');
         break;
     }
     commit();
   });
   $$('#plist [data-find]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();findPerson(e.dataset.find);});
-  /* 未到原因直接打字。只在打完（離開欄位或按 Enter）才存，邊打邊 commit 會重畫整張名單、游標就跑掉了 */
+  /* 未到原因直接打字：每打一個字就先寫進資料（不然同步一進來名單被重畫就沒了），
+     commit 延後半秒才做，不用每個字都存檔＋推上去。離開欄位或按 Enter 立刻存 */
   $$('#plist [data-why]').forEach(inp=>{
     inp.onclick=e=>e.stopPropagation();
     inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')inp.blur();};
-    inp.onchange=e=>{
+    inp.oninput=e=>{
       e.stopPropagation();
       const p=P(inp.dataset.why);if(!p)return;
       const v=inp.value.trim();
       if(v===(p.why||''))return;
       if(v)p.why=v;else delete p.why;
-      commit();
+      whyDirty=true;
+      clearTimeout(whyT);whyT=setTimeout(saveWhy,600);
     };
+    inp.onblur=saveWhy;
   });
   $$('#plist .prow[draggable]').forEach(r=>{
     const seated=()=>!!seatsOf(r.dataset.id).length;
@@ -1296,12 +1325,12 @@ function wireList(){
       if(picked===r.dataset.id){clearPick();hideBanner();}
       else if(seated()){
         startMove(r.dataset.id);                 // 已入座＝改成換位置
-        if(window.innerWidth<=860)document.body.classList.remove('sheet');
+        if(mobile())document.body.classList.remove('sheet');
       }else{
         setPick(r.dataset.id);
         const p=P(picked);
         banner(`${label(p)}（${p.count||1} 位）— 點座位入座${suggestTxt(p.id)}`);
-        if(window.innerWidth<=860)document.body.classList.remove('sheet');
+        if(mobile())document.body.classList.remove('sheet');
       }
       renderList();
     };
@@ -1359,7 +1388,7 @@ function renderTeachers(){
     else{
       if(seatsOf(id).length)startMove(id);        // 已入座＝改成換位置
       else{setPick(id);banner(`${T(id).branch||''} ${T(id).name} 老師 — 點座位補位`);}
-      if(window.innerWidth<=860)document.body.classList.remove('sheet');}
+      if(mobile())document.body.classList.remove('sheet');}
     renderTeachers();
   });
 }
@@ -1616,20 +1645,26 @@ function zoomBy(f){
 /* 實際有東西的範圍（桌子＋螢幕／講台／入口），不是整個房間的白框。
    房間左右常留一大片空地，照房間縮放會讓座位變得很小、畫面看起來沒滿版 */
 function contentBox(){
-  const L=S.layout;
-  let x0=L.room.w*.18, y0=30,
-      x1=Math.max(L.room.w*.68, L.room.w*.42+170, L.room.w-230),
-      y1=L.room.h-18;
-  L.tables.forEach(t=>{
-    x0=Math.min(x0,t.x); y0=Math.min(y0,t.y-26);   // -26 給桌子上方的 A1 標籤
+  const b=tableBox(), m=22;
+  const y0=Math.min(30,b.y-26),      // 30 是螢幕條的位置，-26 給桌子上方的 A1 標籤
+        y1=b.y+b.h+34;               // 最後一排下面放「入口 ▲」
+  return {x:b.x-m,y:y0-m,w:b.w+m*2,h:y1-y0+m*2};
+}
+/* 桌子實際佔的範圍。螢幕條／講台／入口都釘在這上面，不用房間寬度的比例去算，
+   房間左右那兩片空地才不會被當成畫面的一部分（會害座位縮得很小、要左右滑） */
+function tableBox(){
+  const T=S.layout.tables;
+  if(!T.length)return {x:COL_X[0],y:ROW_Y0,w:COL_X[3]+3*SEAT_W-COL_X[0],h:TABLE_H};
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  T.forEach(t=>{
+    x0=Math.min(x0,t.x); y0=Math.min(y0,t.y);
     x1=Math.max(x1,t.x+t.seats*SEAT_W); y1=Math.max(y1,t.y+TABLE_H);
   });
-  const m=22;
-  return {x:x0-m,y:y0-m,w:Math.max(1,x1-x0)+m*2,h:Math.max(1,y1-y0)+m*2};
+  return {x:x0,y:y0,w:x1-x0,h:y1-y0};
 }
 function fit(){
   const r=$('#stage').getBoundingClientRect();
-  const mob=window.innerWidth<=860;
+  const mob=mobile();
   const pad=mob?16:28;
   /* 編輯版面時要看得到整個房間，才知道桌子能拖到哪 */
   const b=viewBox();
@@ -1660,7 +1695,7 @@ function findPerson(id){
   $$('#world .seat.flash').forEach(s=>s.classList.remove('flash'));
   void el.offsetWidth; el.classList.add('flash');
   setTimeout(()=>el.classList.remove('flash'),2400);
-  if(window.innerWidth<=860)document.body.classList.remove('sheet');
+  if(mobile())document.body.classList.remove('sheet');
   toast(`${fullName(id)} 在 ${seatCode(k)}`);
   return true;
 }
@@ -1797,7 +1832,7 @@ $$('.tab').forEach(t=>t.onclick=()=>{
   $$('.tab').forEach(x=>x.classList.remove('active'));
   $$('.panel').forEach(x=>x.classList.remove('active'));
   t.classList.add('active');$('#p-'+t.dataset.tab).classList.add('active');
-  if(window.innerWidth<=860)document.body.classList.add('sheet');
+  if(mobile())document.body.classList.add('sheet');
 });
 /* 最上面那一列的數字都能直接點，跳到對應的地方 */
 function goto(go){
@@ -1807,7 +1842,7 @@ function goto(go){
   $$('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));
   $$('.panel').forEach(x=>x.classList.toggle('active',x.id==='p-'+tab));
   if(f){filter=f;$$('#filters .chip').forEach(c=>c.classList.toggle('active',c.dataset.f===f));renderList();}
-  if(window.innerWidth<=860)document.body.classList.add('sheet');
+  if(mobile())document.body.classList.add('sheet');
 }
 $('#handle').onclick=()=>document.body.classList.toggle('sheet');
 /* 握把上的全覽：先收起抽屜再縮放，不然 fit() 算進去的舞台高度是被蓋住的那一塊 */

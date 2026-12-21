@@ -36,6 +36,10 @@ button{cursor:pointer;border:none;background:none}
 .pill{display:flex;align-items:baseline;gap:5px;padding:5px 11px;border-radius:999px;
   background:var(--soft);border:1px solid var(--line);font-size:11.5px;color:#888;white-space:nowrap}
 .pill b{font-size:14px;font-weight:900;color:var(--black)}
+.pill em{font-style:normal}
+.pill{cursor:pointer;transition:.15s}
+.pill:hover{border-color:#BDBDBD;background:#EDEDED}
+.pill:active{transform:scale(.96)}
 .pill.hot{border-color:#F6C7CB;background:#FFF4F5}
 .pill.hot b{color:var(--red)}
 .spacer{flex:1}
@@ -250,8 +254,16 @@ body.moving .seat.from{opacity:.4;border:2px dashed #fff;box-shadow:0 0 0 2px va
   .zoomer{right:10px;bottom:74px}
   .plist{padding-bottom:30px}
   .tab{font-size:12.5px;padding:11px 2px}
-  .stats .pill{padding:4px 9px;font-size:10.5px}
-  .stats .pill b{font-size:12.5px}
+  /* 手機上把五個數字壓到一行塞得下，不用左右滑 */
+  .brand{font-size:0}
+  .brand .dot{margin:0}
+  .stats{gap:4px}
+  .stats .pill{padding:4px 7px;font-size:9.5px;gap:3px}
+  .stats .pill b{font-size:12px}
+  .stats .pill em{display:none}
+  .stats .pill em.sep{display:inline;color:#BBB}
+  /* 手機只留現場真正會看的三個數字，名單／座位在下面的分頁和圖上都看得到 */
+  .stats .pill[data-go="roster"],.stats .pill[data-go="fit"]{display:none}
   #btnCsv,#btnPrint{display:none}
   .seat .sn{font-size:15px}
 }
@@ -716,11 +728,12 @@ function renderStats(){
   const heads=ci.reduce((a,p)=>a+(p.count||1),0);
   const waiting=ci.filter(p=>!seatsOf(p.id).length).length;
   $('#stats').innerHTML=`
-    <span class="pill">名單 <b>${S.parents.length}</b></span>
-    <span class="pill">報到 <b>${ci.length}</b>組/<b>${heads}</b>人</span>
-    <span class="pill ${waiting?'hot':''}">待入座 <b>${waiting}</b></span>
-    <span class="pill">老師補 <b>${tUsed}</b></span>
-    <span class="pill">座位 <b>${used}</b>/${total}</span>`;
+    <button class="pill" data-go="roster">名單 <b>${S.parents.length}</b></button>
+    <button class="pill" data-go="checkin:all">報到 <b>${ci.length}</b><em>組</em><em class="sep">/</em><b>${heads}</b><em>人</em></button>
+    <button class="pill ${waiting?'hot':''}" data-go="checkin:waiting">待入座 <b>${waiting}</b></button>
+    <button class="pill" data-go="teacher">老師補 <b>${tUsed}</b></button>
+    <button class="pill" data-go="fit">座位 <b>${used}</b>/${total}</button>`;
+  $$('#stats .pill').forEach(b=>b.onclick=()=>goto(b.dataset.go));
   const dp=S.parents.filter(p=>p.demo).length, dt=S.teachers.filter(t=>t.demo).length;
   $('#demoStat').textContent=(dp||dt)?`目前混著 ${dp} 位示範家長、${dt} 位示範老師`:'目前沒有示範資料';
   $('#hCount').textContent=waiting;
@@ -1211,6 +1224,16 @@ $$('.tab').forEach(t=>t.onclick=()=>{
   t.classList.add('active');$('#p-'+t.dataset.tab).classList.add('active');
   if(window.innerWidth<=860)document.body.classList.add('sheet');
 });
+/* 最上面那一列的數字都能直接點，跳到對應的地方 */
+function goto(go){
+  if(!go)return;
+  if(go==='fit')return fit();
+  const [tab,f]=go.split(':');
+  $$('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===tab));
+  $$('.panel').forEach(x=>x.classList.toggle('active',x.id==='p-'+tab));
+  if(f){filter=f;$$('#filters .chip').forEach(c=>c.classList.toggle('active',c.dataset.f===f));renderList();}
+  if(window.innerWidth<=860)document.body.classList.add('sheet');
+}
 $('#handle').onclick=()=>document.body.classList.toggle('sheet');
 $('#q').oninput=renderList;
 $$('#filters .chip').forEach(c=>c.onclick=()=>{

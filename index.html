@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>場地座位表｜家長報到</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --white:#FFFFFF; --line:#E6E6E6; --red:#E63946; --ink:#333333; --black:#111111;
+  --bg:#F4F4F5; --soft:#FAFAFA; --ok:#2A9D8F;
+  --sideW:360px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overscroll-behavior:none}
+body{
+  font-family:"Noto Sans TC",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:var(--bg);color:var(--black);overflow:hidden;-webkit-font-smoothing:antialiased;
+}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:#D6D6D6;border-radius:9px}
+
+/* ===== top bar ===== */
+.topbar{height:54px;display:flex;align-items:center;gap:12px;padding:0 14px;
+  background:var(--white);border-bottom:1px solid var(--line);position:relative;z-index:50}
+.brand{display:flex;align-items:center;gap:8px;font-weight:900;white-space:nowrap;font-size:15px}
+.brand .dot{width:9px;height:9px;border-radius:50%;background:var(--red)}
+.brand small{font-weight:500;color:#9A9A9A;font-size:11.5px}
+.stats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.stats::-webkit-scrollbar{display:none}
+.pill{display:flex;align-items:baseline;gap:5px;padding:5px 11px;border-radius:999px;
+  background:var(--soft);border:1px solid var(--line);font-size:11.5px;color:#888;white-space:nowrap}
+.pill b{font-size:14px;font-weight:900;color:var(--black)}
+.pill.hot{border-color:#F6C7CB;background:#FFF4F5}
+.pill.hot b{color:var(--red)}
+.spacer{flex:1}
+.tbtn{padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:var(--white);
+  font-size:12.5px;font-weight:500;white-space:nowrap;transition:.15s}
+.tbtn:hover{border-color:#BDBDBD;background:var(--soft)}
+.tbtn.primary{background:var(--black);color:#fff;border-color:var(--black)}
+.sdot{width:7px;height:7px;border-radius:50%;background:#C9C9C9;display:inline-block;margin-right:6px;vertical-align:1px}
+.sdot.on{background:var(--ok);box-shadow:0 0 0 3px rgba(42,157,143,.16)}
+.sdot.err{background:var(--red)}
+
+/* ===== shell ===== */
+.shell{display:flex;height:calc(100% - 54px)}
+.side{width:var(--sideW);min-width:var(--sideW);background:var(--white);
+  border-left:1px solid var(--line);display:flex;flex-direction:column;z-index:40}
+.handle{display:none}
+.tabs{display:flex;border-bottom:1px solid var(--line);padding:0 6px;gap:0;flex:none}
+.tab{flex:1;padding:12px 4px;font-size:13px;font-weight:700;color:#A2A2A2;
+  border-bottom:2px solid transparent;margin-bottom:-1px;transition:.15s}
+.tab.active{color:var(--black);border-bottom-color:var(--red)}
+.panel{flex:1;overflow-y:auto;display:none;-webkit-overflow-scrolling:touch}
+.panel.active{display:block}
+.pad{padding:14px;display:flex;flex-direction:column;gap:13px}
+.hint{font-size:11.5px;color:#9A9A9A;line-height:1.75}
+
+.field{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;
+  background:var(--white);outline:none;font-size:13px;transition:.15s;-webkit-appearance:none}
+.field:focus{border-color:var(--black)}
+textarea.field{resize:vertical;min-height:120px;line-height:1.7;font-size:12.5px}
+select.field{background:var(--white) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0l5 6 5-6z' fill='%23999'/></svg>") no-repeat right 11px center}
+
+.searchwrap{padding:11px 12px 9px;position:sticky;top:0;background:var(--white);z-index:5;
+  border-bottom:1px solid var(--line)}
+.chips{display:flex;gap:5px;margin-top:8px}
+.chip{flex:1;padding:6px 2px;border-radius:7px;border:1px solid var(--line);background:var(--white);
+  font-size:11.5px;color:#8A8A8A;text-align:center;transition:.15s;white-space:nowrap}
+.chip.active{background:var(--black);color:#fff;border-color:var(--black);font-weight:700}
+.bchips{display:flex;gap:5px;margin-top:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.bchips::-webkit-scrollbar{display:none}
+.bchip{padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--white);
+  font-size:11.5px;color:#8A8A8A;white-space:nowrap;flex:none;display:flex;align-items:center;gap:5px}
+.bchip i{width:8px;height:8px;border-radius:50%;background:var(--c,#CCC)}
+.bchip.active{border-color:var(--c,#111);background:var(--c,#111);color:#fff;font-weight:700}
+.bchip.active i{background:#fff}
+
+/* ===== person rows ===== */
+.plist{padding:8px 10px 90px;display:flex;flex-direction:column;gap:6px}
+.prow{border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:var(--white);
+  display:flex;align-items:center;gap:8px;transition:.15s}
+.prow.waiting{border-left:3px solid var(--c,var(--red));background:#FFFCFC}
+.prow.waiting[draggable]{cursor:grab}
+.prow.picked{box-shadow:0 0 0 2px var(--c,var(--red));background:#FFF4F5}
+.prow.seated{opacity:.74;background:var(--soft)}
+.pinfo{flex:1;min-width:0}
+.pname{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  display:flex;align-items:center;gap:6px}
+.pname i{width:8px;height:8px;border-radius:50%;background:var(--c,#CCC);flex:none}
+.pmeta{font-size:11px;color:#9A9A9A;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pmeta .sc{color:var(--c,var(--red));font-weight:900}
+.stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:7px;overflow:hidden;flex:none}
+.stepper button{width:26px;height:28px;font-size:15px;color:#8A8A8A;line-height:1}
+.stepper button:active{background:var(--soft)}
+.stepper span{width:24px;text-align:center;font-size:12.5px;font-weight:700}
+.act{padding:7px 12px;border-radius:7px;font-size:12px;font-weight:700;white-space:nowrap;
+  border:1px solid transparent;flex:none}
+.act.go{background:var(--red);color:#fff}
+.act.ghost{border-color:var(--line);color:#8A8A8A}
+.pay{width:28px;height:28px;border-radius:7px;border:1px solid var(--line);background:var(--white);
+  font-size:12px;font-weight:700;color:#C8C8C8;flex:none;line-height:1}
+.pay.on{background:#EFEFEF;color:#5A5A5A;border-color:#DADADA}
+body.audit .pay:not(.on){border-color:var(--red);color:var(--red)}
+.empty{padding:34px 20px;text-align:center;color:#B5B5B5;font-size:12.5px;line-height:1.9}
+.empty b{color:var(--ink)}
+
+.box{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--soft)}
+.box h4{font-size:12px;font-weight:900;margin-bottom:9px;letter-spacing:.5px}
+.box label{font-size:11.5px;font-weight:700;color:var(--ink);display:block;margin-bottom:5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.wbtn{width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--white);
+  font-size:12.5px;font-weight:500;transition:.15s}
+.wbtn:hover{border-color:#BDBDBD}
+.wbtn.dark{background:var(--black);color:#fff;border-color:var(--black);font-weight:700}
+.wbtn.danger{color:var(--red);border-color:#F3C9CD}
+
+/* ===== stage ===== */
+.stage{flex:1;position:relative;overflow:hidden;background:var(--bg);touch-action:none}
+#world{position:absolute;top:0;left:0;transform-origin:0 0;will-change:transform}
+.room{position:absolute;background:var(--white);border:2px solid var(--black);border-radius:3px;
+  box-shadow:0 18px 50px rgba(0,0,0,.09)}
+.podium{position:absolute;background:var(--black);color:#fff;border-radius:4px;display:flex;
+  align-items:center;justify-content:center;font-size:19px;font-weight:700;letter-spacing:6px}
+.screenbar{position:absolute;background:var(--ink);border-radius:3px;opacity:.8}
+.doormark{position:absolute;font-size:17px;color:#BDBDBD;font-weight:700;letter-spacing:3px;white-space:nowrap}
+
+.table{position:absolute}
+.desk{position:absolute;left:0;top:0;height:30px;width:100%;background:#ECECEC;
+  border:1.5px solid #CFCFCF;border-radius:4px}
+.tlabel{position:absolute;left:1px;top:-24px;font-size:15px;font-weight:900;color:#C4C4C4;letter-spacing:1px}
+.seat{position:absolute;top:44px;width:45px;height:45px;border-radius:9px;
+  border:1.5px solid #D2D2D2;background:var(--white);display:flex;align-items:center;
+  justify-content:center;color:#C4C4C4;cursor:pointer;overflow:hidden;transition:.12s}
+.seat .sn{font-size:15px;font-weight:700;line-height:1.02;text-align:center;padding:0 1px;
+  word-break:break-all;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.seat .sn.long{font-size:12.5px;line-height:1.08}
+.seat.occ{background:var(--c,var(--red));border-color:var(--c,var(--red));color:#fff}
+.seat.occ .sn{font-weight:900}
+.seat.occ.extra{opacity:.52}
+.seat.teach{background:var(--black);border-color:var(--black);color:#fff}
+.seat.teach::after{content:'師';position:absolute;top:1px;right:3px;font-size:9px;
+  font-weight:700;opacity:.55;letter-spacing:0}
+/* 老師座位左上角標分校顏色 */
+.seat.teach .bdot{position:absolute;top:4px;left:4px;width:7px;height:7px;border-radius:50%;
+  background:var(--c,#888)}
+/* 未繳註記：低調的小圓點，不帶文字也不帶顏色 */
+.seat.unpaid::before{content:'';position:absolute;right:4px;bottom:4px;width:5px;height:5px;
+  border-radius:50%;background:rgba(255,255,255,.6)}
+body.audit .seat.unpaid{box-shadow:inset 0 0 0 3px #111}
+body.audit .seat.unpaid::before{width:7px;height:7px;background:#fff}
+.seat.drop{border-color:var(--black);background:#FFE9EB;border-style:dashed;transform:scale(1.08)}
+body.picking .seat:not(.occ):not(.teach){border-color:var(--red);border-style:dashed;background:#FFF6F7}
+body.editing .seat{cursor:default}
+body.editing .table{cursor:move}
+.table.sel .desk{border-color:var(--red);background:#FFE4E7}
+.table.sel .tlabel{color:var(--red)}
+
+/* ===== stage ui ===== */
+.zoomer{position:absolute;right:14px;bottom:14px;display:flex;flex-direction:column;
+  background:var(--white);border:1px solid var(--line);border-radius:10px;overflow:hidden;
+  box-shadow:0 4px 16px rgba(0,0,0,.08);z-index:10}
+.zoomer button{width:40px;height:38px;font-size:17px;color:var(--ink);border-bottom:1px solid var(--line)}
+.zoomer button:last-child{border-bottom:none;font-size:11px;font-weight:700}
+.legend{position:absolute;left:14px;bottom:14px;background:var(--white);border:1px solid var(--line);
+  border-radius:10px;padding:9px 12px;font-size:11px;color:#8A8A8A;z-index:10;display:flex;
+  gap:11px;flex-wrap:wrap;max-width:min(460px,70vw);box-shadow:0 4px 16px rgba(0,0,0,.08)}
+.legend span{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.banner{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:12;
+  background:var(--black);color:#fff;padding:9px 16px;border-radius:999px;font-size:12.5px;
+  font-weight:500;display:none;align-items:center;gap:10px;max-width:92%;
+  box-shadow:0 6px 20px rgba(0,0,0,.22)}
+.banner.show{display:flex}
+.banner span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.banner button{color:#fff;opacity:.6;font-size:16px;line-height:1;flex:none}
+
+#toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);z-index:300;
+  background:var(--black);color:#fff;padding:11px 20px;border-radius:999px;font-size:13px;
+  font-weight:500;opacity:0;pointer-events:none;transition:.22s;max-width:88vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.err{background:var(--red)}
+
+/* ===== modal ===== */
+.mask{position:fixed;inset:0;background:rgba(17,17,17,.45);z-index:200;display:none;
+  align-items:center;justify-content:center;padding:18px}
+.mask.show{display:flex}
+.modal{background:var(--white);border-radius:14px;width:100%;max-width:440px;max-height:86vh;
+  overflow:auto;box-shadow:0 24px 60px rgba(0,0,0,.3)}
+.modal h3{font-size:16px;font-weight:900;padding:18px 20px 0}
+.modal .body{padding:14px 20px 20px;display:flex;flex-direction:column;gap:12px}
+.modal label{font-size:12px;font-weight:700;display:block;margin-bottom:5px}
+.modal .row{display:flex;gap:8px;justify-content:flex-end;padding-top:4px}
+
+/* ===== mobile ===== */
+.fab{display:none}
+@media (max-width:860px){
+  .topbar{height:50px;padding:0 10px;gap:8px}
+  .brand small{display:none}
+  .shell{display:block;height:calc(100% - 50px);position:relative}
+  .stage{position:absolute;inset:0}
+  .side{position:fixed;left:0;right:0;bottom:0;width:100%;min-width:0;height:72vh;
+    border-left:none;border-top:1px solid var(--line);border-radius:16px 16px 0 0;
+    transform:translateY(calc(100% - 54px));transition:transform .26s cubic-bezier(.3,.8,.3,1);
+    box-shadow:0 -8px 30px rgba(0,0,0,.16);z-index:60;padding-bottom:env(safe-area-inset-bottom)}
+  body.sheet .side{transform:translateY(0)}
+  .handle{display:flex;align-items:center;gap:9px;height:54px;padding:0 16px;flex:none;
+    border-bottom:1px solid var(--line)}
+  .handle .bar{position:absolute;left:50%;top:7px;transform:translateX(-50%);width:36px;height:4px;
+    border-radius:4px;background:#DDD}
+  .handle b{font-size:13.5px;font-weight:900}
+  .handle em{font-style:normal;font-size:11.5px;color:#9A9A9A}
+  .handle .arrow{margin-left:auto;font-size:13px;color:#9A9A9A;transition:.26s}
+  body.sheet .handle .arrow{transform:rotate(180deg)}
+  .handle .wcount{background:var(--red);color:#fff;font-size:11px;font-weight:900;
+    padding:2px 8px;border-radius:999px}
+  .legend{left:10px;bottom:10px;font-size:10px;padding:7px 10px;gap:8px;max-width:58vw}
+  .zoomer{right:10px;bottom:74px}
+  .plist{padding-bottom:30px}
+  .tab{font-size:12.5px;padding:11px 2px}
+  .stats .pill{padding:4px 9px;font-size:10.5px}
+  .stats .pill b{font-size:12.5px}
+  #btnCsv,#btnPrint{display:none}
+  .seat .sn{font-size:15px}
+}
+
+@media print{
+  .topbar,.side,.zoomer,.banner,#toast,.fab{display:none!important}
+  .shell,.stage{position:static;height:auto;overflow:visible}
+  body{overflow:visible;background:#fff}
+  .room{box-shadow:none}
+  .legend{position:static;border:none;margin:0 0 6px;box-shadow:none}
+  @page{size:A4 landscape;margin:8mm}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><span class="dot"></span>座位表<small>家長報到</small></div>
+  <div class="stats" id="stats"></div>
+  <div class="spacer"></div>
+  <button class="tbtn" id="btnSync"><span class="sdot" id="syncDot"></span><span id="syncTxt">單機</span></button>
+  <button class="tbtn" id="btnPrint">列印</button>
+  <button class="tbtn" id="btnCsv">CSV</button>
+</header>
+
+<div class="shell">
+  <section class="stage" id="stage">
+    <div id="world"></div>
+    <div class="banner" id="banner"><span id="bannerTxt"></span><button id="bannerX">×</button></div>
+    <div class="legend" id="legend"></div>
+    <div class="zoomer">
+      <button id="zIn">＋</button><button id="zOut">−</button><button id="zFit">全覽</button>
+    </div>
+  </section>
+
+  <aside class="side" id="side">
+    <div class="handle" id="handle">
+      <span class="bar"></span>
+      <b>報到台</b>
+      <span class="wcount" id="hCount">0</span>
+      <em id="hText">待入座</em>
+      <span class="arrow">▲</span>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="checkin">報到</button>
+      <button class="tab" data-tab="roster">名單</button>
+      <button class="tab" data-tab="teacher">老師</button>
+      <button class="tab" data-tab="layout">版面</button>
+    </div>
+
+    <!-- ========== 報到 ========== -->
+    <div class="panel active" id="p-checkin">
+      <div class="searchwrap">
+        <input class="field" id="q" placeholder="搜尋家長 / 學生…">
+        <div class="chips" id="filters">
+          <button class="chip active" data-f="all">全部</button>
+          <button class="chip" data-f="none">未報到</button>
+          <button class="chip" data-f="waiting">待入座</button>
+          <button class="chip" data-f="seated">已入座</button>
+        </div>
+        <div class="bchips" id="bfilters"></div>
+      </div>
+      <div class="plist" id="plist"></div>
+    </div>
+
+    <!-- ========== 名單 ========== -->
+    <div class="panel" id="p-roster">
+      <div class="pad">
+        <div class="box">
+          <h4>現場加入</h4>
+          <input class="field" id="walkStu" placeholder="學生姓名" style="margin-bottom:7px">
+          <div style="display:flex;gap:6px">
+            <select class="field" id="walkBranch" style="flex:1"></select>
+            <button class="wbtn dark" id="walkAdd" style="width:72px">加入</button>
+          </div>
+          <p class="hint" style="margin-top:7px">名單一律以學生姓名為主，畫面會顯示成「◯◯◯家長」。</p>
+        </div>
+
+        <div class="box">
+          <h4>批次匯入</h4>
+          <label>這批的分校</label>
+          <select class="field" id="bulkBranch" style="margin-bottom:9px"></select>
+          <textarea class="field" id="bulk" placeholder="一行一位學生，可用逗號或 Tab 分欄：&#10;王小明,2&#10;陳柏宇&#10;旭日,林宥辰,2&#10;方舟,吳子謙,已繳&#10;&#10;也可直接從 Excel 整欄複製貼上"></textarea>
+          <p class="hint" style="margin:8px 0 10px">只要填 <b>學生姓名</b>，畫面會自動顯示成「◯◯◯家長」。<br>行內出現<b>數字</b>（人數）、<b>分校名</b>（參天／旭日／方舟／心夢想／極光）或 <b>已繳／未繳</b>，都會自動辨識。</p>
+          <div class="grid2">
+            <button class="wbtn dark" id="bulkAdd">加入名單</button>
+            <button class="wbtn" id="bulkReplace">取代整份</button>
+          </div>
+        </div>
+
+        <div class="box">
+          <h4>各分校人數</h4>
+          <div id="branchStat" style="display:flex;flex-direction:column;gap:6px"></div>
+        </div>
+
+        <div class="box">
+          <h4>繳費對帳</h4>
+          <p class="hint" style="margin-bottom:9px">名單上的 <b>$</b> 可切換已繳／未繳。座位表上只用一個很小的白點標記未繳，家長不會注意到。</p>
+          <button class="wbtn" id="auditToggle">開啟對帳檢視</button>
+          <p class="hint" id="payStat" style="margin-top:9px"></p>
+        </div>
+
+        <div class="box">
+          <h4>重設</h4>
+          <div style="display:flex;flex-direction:column;gap:7px">
+            <button class="wbtn danger" id="resetSeats">清空所有入座（保留報到）</button>
+            <button class="wbtn danger" id="resetCheckin">清空報到紀錄</button>
+            <button class="wbtn danger" id="resetAll">清空名單與所有紀錄</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== 老師 ========== -->
+    <div class="panel" id="p-teacher">
+      <div class="pad">
+        <div class="box">
+          <h4>老師補位</h4>
+          <p class="hint" style="margin-bottom:10px">三人桌若只坐了 1～2 位家長，剩下的空位由老師補上。點老師名字再點座位即可，或直接一鍵補滿。</p>
+          <button class="wbtn dark" id="autoFill">一鍵補滿所有畸零空位</button>
+          <button class="wbtn danger" id="clearTeach" style="margin-top:7px">清空所有老師座位</button>
+        </div>
+
+        <div class="box">
+          <h4>老師名單</h4>
+          <input class="field" id="tName" placeholder="老師姓名" style="margin-bottom:7px">
+          <div style="display:flex;gap:6px;margin-bottom:10px">
+            <select class="field" id="tBranch" style="flex:1"></select>
+            <button class="wbtn dark" id="tAdd" style="width:72px">新增</button>
+          </div>
+          <div id="tlist" style="display:flex;flex-direction:column;gap:6px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== 版面 ========== -->
+    <div class="panel" id="p-layout">
+      <div class="pad">
+        <div class="box">
+          <h4>編輯模式</h4>
+          <button class="wbtn dark" id="editToggle">開啟編輯版面</button>
+          <p class="hint" style="margin-top:8px">開啟後可<b>拖曳桌子</b>搬位置，點桌子可改座位數或刪除。</p>
+        </div>
+        <div class="box" id="selBox" style="display:none">
+          <h4>已選取：<span id="selLabel"></span></h4>
+          <label>桌號</label>
+          <input class="field" id="selName" style="margin-bottom:10px">
+          <label>座位數</label>
+          <div class="stepper" style="width:fit-content;margin-bottom:10px">
+            <button id="seatMinus">−</button><span id="seatCount">3</span><button id="seatPlus">＋</button>
+          </div>
+          <button class="wbtn danger" id="selDel">刪除這張桌子</button>
+        </div>
+        <div class="box">
+          <h4>新增</h4>
+          <div class="grid2">
+            <button class="wbtn" id="addTable">＋ 單張桌</button>
+            <button class="wbtn" id="addRow">＋ 整排（4 桌）</button>
+          </div>
+        </div>
+        <div class="box">
+          <h4>場地尺寸 (cm)</h4>
+          <div class="grid2">
+            <div><label>寬</label><input class="field" id="roomW" type="number"></div>
+            <div><label>深</label><input class="field" id="roomH" type="number"></div>
+          </div>
+          <button class="wbtn danger" id="resetLayout" style="margin-top:10px">還原預設版面（6 排 × 4 組 × 3 位）</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<div id="toast"></div>
+
+<div class="mask" id="syncMask">
+  <div class="modal">
+    <h3>共用同步設定</h3>
+    <div class="body">
+      <p class="hint">貼上 Google Apps Script 的 Web App 網址（/exec 結尾），所有人填同一組就會即時同步、大家都看得到。留空＝單機模式。</p>
+      <div><label>同步網址</label><input class="field" id="syncUrl" placeholder="https://script.google.com/macros/s/.../exec"></div>
+      <div><label>場次代號</label><input class="field" id="syncRoom" placeholder="例如 20261227-親師會"></div>
+      <div class="row">
+        <button class="tbtn" id="syncCancel">取消</button>
+        <button class="tbtn primary" id="syncSave">儲存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===================== 常數 ===================== */
+const SEAT_W=45, SEAT_H=45, DESK_H=30, GAP=14, TABLE_H=DESK_H+GAP+SEAT_H;
+const ROW_PITCH=135, COL_X=[300,490,680,870], ROW_Y0=200, DEFAULT_ROWS=6;
+const ROW_LETTER='ABCDEFGHIJKL';
+const LS='comma-seating-v2';
+
+const BRANCHES=[
+  {k:'參天',  c:'#E63946'},
+  {k:'旭日',  c:'#E9A23B'},
+  {k:'方舟',  c:'#2A9D8F'},
+  {k:'心夢想',c:'#7B6CD9'},
+  {k:'極光',  c:'#3A86C8'}
+];
+const TEACH_C='#111111';
+const bcolor = k => (BRANCHES.find(b=>b.k===k)||{}).c || '#9A9A9A';
+
+/* ===================== 狀態 ===================== */
+function defaultLayout(){
+  const tables=[];
+  for(let r=0;r<DEFAULT_ROWS;r++)
+    for(let c=0;c<COL_X.length;c++)
+      tables.push({id:'t'+r+'_'+c,label:ROW_LETTER[r]+(c+1),x:COL_X[c],y:ROW_Y0+r*ROW_PITCH,seats:3});
+  return {room:{w:1346,h:1001},tables};
+}
+let S={ rev:0, layout:defaultLayout(), parents:[], teachers:[], assign:{} };
+let cfg={url:'',room:'default'};
+let view={z:.55,x:0,y:0};
+let editing=false, selId=null, picked=null, pickKind='p', filter='all', bfilter='';
+
+/* ===================== 工具 ===================== */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const key=(t,i)=>t+':'+i;
+const uid=()=>Math.random().toString(36).slice(2,9);
+const P=id=>S.parents.find(p=>p.id===id);
+const T=id=>S.teachers.find(p=>p.id===id);
+const who=id=>P(id)||T(id);
+/* 家長一律以學生姓名為主，顯示成「◯◯◯家長」 */
+const label=o=>!o?'?':(o.student?o.student+'家長':(o.name||''));
+/* 座位格上只放短名：學生名／老師名 */
+const shortLabel=o=>!o?'?':(o.student||o.name||'');
+
+let toastT;
+function toast(m,err){const e=$('#toast');e.textContent=m;e.className='show'+(err?' err':'');
+  clearTimeout(toastT);toastT=setTimeout(()=>e.className='',2200);}
+function banner(m){$('#bannerTxt').textContent=m;$('#banner').classList.add('show');}
+function hideBanner(){$('#banner').classList.remove('show');}
+$('#bannerX').onclick=()=>{hideBanner();clearPick();};
+
+const seatsOf=id=>Object.keys(S.assign).filter(k=>S.assign[k].pid===id);
+const statusOf=p=>!p.checkedIn?'none':(seatsOf(p.id).length?'seated':'waiting');
+function seatCode(k){const[t,i]=k.split(':');const o=S.layout.tables.find(x=>x.id===t);
+  return (o?o.label:'?')+'-'+(+i+1);}
+function mainSeatCode(id){const ks=seatsOf(id);const m=ks.find(k=>S.assign[k].main)||ks[0];
+  return m?seatCode(m):'';}
+function clearPick(){picked=null;document.body.classList.remove('picking');}
+
+/* ===================== 儲存 / 同步 ===================== */
+function save(){localStorage.setItem(LS,JSON.stringify(S));localStorage.setItem(LS+'-cfg',JSON.stringify(cfg));}
+function load(){
+  try{const c=JSON.parse(localStorage.getItem(LS+'-cfg'));if(c)cfg=c;}catch(e){}
+  try{const d=JSON.parse(localStorage.getItem(LS));
+    if(d&&d.layout){S=Object.assign({teachers:[]},d);}}catch(e){}
+}
+function commit(){S.rev=(S.rev||0)+1;save();render();push();}
+
+let pullTimer=null,pushing=false,pendQ=false;
+const syncUI=(st,tx)=>{$('#syncDot').className='sdot'+(st?' '+st:'');$('#syncTxt').textContent=tx;};
+const endpoint=()=>cfg.url?cfg.url+(cfg.url.includes('?')?'&':'?')+'room='+encodeURIComponent(cfg.room||'default'):'';
+async function pull(){
+  if(!cfg.url)return;
+  try{
+    const r=await fetch(endpoint()+'&t='+Date.now());
+    const d=await r.json();
+    if(d&&d.ok&&d.data&&(d.data.rev||0)>(S.rev||0)){S=Object.assign({teachers:[]},d.data);save();render();}
+    syncUI('on','同步中');
+  }catch(e){syncUI('err','連線失敗');}
+}
+async function push(){
+  if(!cfg.url)return;
+  if(pushing){pendQ=true;return;}
+  pushing=true;
+  try{await fetch(endpoint(),{method:'POST',body:JSON.stringify(S)});syncUI('on','同步中');}
+  catch(e){syncUI('err','儲存失敗');}
+  pushing=false;
+  if(pendQ){pendQ=false;push();}
+}
+function startSync(){
+  clearInterval(pullTimer);
+  if(!cfg.url){syncUI('','單機');return;}
+  syncUI('on','同步中');pull();pullTimer=setInterval(pull,3500);
+}
+
+/* ===================== 座位分配 ===================== */
+const free=(t,i)=>!S.assign[key(t,i)];
+function findRun(tb,start,n){
+  for(let s=start;s>=Math.max(0,start-n+1);s--){
+    if(s+n-1>=tb.seats)continue;
+    let ok=true;
+    for(let i=s;i<s+n;i++)if(!free(tb.id,i)){ok=false;break;}
+    if(ok){const a=[];for(let i=s;i<s+n;i++)a.push(i);return a;}
+  }
+  return null;
+}
+function unseat(id){seatsOf(id).forEach(k=>delete S.assign[k]);}
+function place(id,tid,idx){
+  const o=who(id), tb=S.layout.tables.find(x=>x.id===tid);
+  if(!o||!tb)return false;
+  const isT=!!T(id), n=isT?1:Math.max(1,o.count||1);
+  const prev=seatsOf(id).slice();
+  const bak=prev.map(k=>[k,S.assign[k]]);
+  prev.forEach(k=>delete S.assign[k]);
+  const run=findRun(tb,idx,n);
+  if(!run){bak.forEach(([k,v])=>S.assign[k]=v);toast(`這張桌子沒有 ${n} 個連續空位`,true);return false;}
+  run.forEach((i,j)=>S.assign[key(tid,i)]={pid:id,main:j===0,t:isT});
+  if(!isT&&!o.checkedIn){o.checkedIn=true;o.checkinAt=Date.now();}
+  return true;
+}
+
+/* ===================== 渲染 ===================== */
+function render(){renderStage();renderList();renderStats();renderTeachers();renderLayoutPanel();renderBranchUI();}
+
+function renderStage(){
+  const w=$('#world'), L=S.layout;
+  w.innerHTML='';
+  const room=document.createElement('div');
+  room.className='room';
+  room.style.cssText=`left:0;top:0;width:${L.room.w}px;height:${L.room.h}px`;
+  w.appendChild(room);
+
+  const sb=document.createElement('div');
+  sb.className='screenbar';
+  sb.style.cssText=`left:${L.room.w*.18}px;top:30px;width:${L.room.w*.5}px;height:12px`;
+  w.appendChild(sb);
+
+  const pod=document.createElement('div');
+  pod.className='podium';
+  pod.style.cssText=`left:${L.room.w*.42}px;top:68px;width:170px;height:48px`;
+  pod.textContent='講台';
+  w.appendChild(pod);
+
+  const dm=document.createElement('div');
+  dm.className='doormark';
+  dm.style.cssText=`left:${L.room.w-300}px;top:${L.room.h-42}px`;
+  dm.textContent='入口 ▲';
+  w.appendChild(dm);
+
+  L.tables.forEach(t=>{
+    const el=document.createElement('div');
+    el.className='table'+(selId===t.id?' sel':'');
+    el.dataset.tid=t.id;
+    el.style.cssText=`left:${t.x}px;top:${t.y}px;width:${t.seats*SEAT_W}px;height:${TABLE_H}px`;
+    el.innerHTML=`<div class="tlabel">${t.label}</div><div class="desk"></div>`;
+    for(let i=0;i<t.seats;i++){
+      const a=S.assign[key(t.id,i)];
+      const s=document.createElement('div');
+      s.dataset.tid=t.id;s.dataset.idx=i;
+      s.style.left=(i*SEAT_W)+'px';
+      if(a){
+        const o=who(a.pid);
+        const lg=n=>n.length>=4?' long':'';
+        if(a.t){
+          const nm=shortLabel(o);
+          s.className='seat teach';
+          s.style.setProperty('--c',bcolor(o&&o.branch));
+          s.innerHTML=`<span class="bdot"></span><span class="sn${lg(nm)}">${nm}</span>`;
+          s.title=`${o&&o.branch||''} 老師 ${nm}　${t.label}-${i+1}`;
+        }else{
+          s.className='seat occ'+(a.main?'':' extra')+((o&&!o.paid)?' unpaid':'');
+          s.style.setProperty('--c',bcolor(o&&o.branch));
+          const txt=a.main?shortLabel(o):'同行';
+          s.innerHTML=`<span class="sn${lg(txt)}">${txt}</span>`;
+          s.title=`${label(o)}　${o&&o.branch||''}　${t.label}-${i+1}`;
+        }
+      }else{
+        s.className='seat';
+        s.innerHTML=`<span class="sn">${i+1}</span>`;
+        s.title=`${t.label}-${i+1}　空位`;
+      }
+      el.appendChild(s);
+    }
+    w.appendChild(el);
+  });
+  applyView();
+  wireStage();
+}
+const applyView=()=>$('#world').style.transform=`translate(${view.x}px,${view.y}px) scale(${view.z})`;
+
+function renderStats(){
+  const total=S.layout.tables.reduce((a,t)=>a+t.seats,0);
+  const used=Object.keys(S.assign).length;
+  const tUsed=Object.values(S.assign).filter(a=>a.t).length;
+  const ci=S.parents.filter(p=>p.checkedIn);
+  const heads=ci.reduce((a,p)=>a+(p.count||1),0);
+  const waiting=ci.filter(p=>!seatsOf(p.id).length).length;
+  $('#stats').innerHTML=`
+    <span class="pill">名單 <b>${S.parents.length}</b></span>
+    <span class="pill">報到 <b>${ci.length}</b>組/<b>${heads}</b>人</span>
+    <span class="pill ${waiting?'hot':''}">待入座 <b>${waiting}</b></span>
+    <span class="pill">老師補 <b>${tUsed}</b></span>
+    <span class="pill">座位 <b>${used}</b>/${total}</span>`;
+  $('#hCount').textContent=waiting;
+  $('#hText').textContent=waiting?'位待入座':'全部入座';
+  $('#legend').innerHTML=
+    BRANCHES.map(b=>`<span><i style="background:${b.c}"></i>${b.k}</span>`).join('')+
+    `<span><i style="background:${TEACH_C}"></i>老師</span>`+
+    `<span><i style="background:#fff;border:1.5px solid #D2D2D2"></i>空位</span>`;
+}
+
+function renderBranchUI(){
+  $('#bfilters').innerHTML=
+    `<button class="bchip${bfilter===''?' active':''}" data-b="" style="--c:#111">全部分校</button>`+
+    BRANCHES.map(b=>`<button class="bchip${bfilter===b.k?' active':''}" data-b="${b.k}" style="--c:${b.c}"><i></i>${b.k}</button>`).join('');
+  $$('#bfilters .bchip').forEach(c=>c.onclick=()=>{bfilter=c.dataset.b;renderBranchUI();renderList();});
+
+  ['walkBranch','bulkBranch','tBranch'].forEach(id=>{
+    const el=$('#'+id);
+    if(el.options.length)return;
+    el.innerHTML=BRANCHES.map(b=>`<option value="${b.k}">${b.k}</option>`).join('');
+  });
+
+  const unpaid=S.parents.filter(p=>!p.paid);
+  $('#payStat').innerHTML=S.parents.length
+    ? `未繳 <b style="color:#111">${unpaid.length}</b> / ${S.parents.length} 位`
+      + (unpaid.length?`　<span style="color:#B5B5B5">${unpaid.slice(0,6).map(p=>p.student||'?').join('、')}${unpaid.length>6?' …':''}</span>`:'')
+    : '尚無名單';
+
+  $('#branchStat').innerHTML=BRANCHES.map(b=>{
+    const list=S.parents.filter(p=>p.branch===b.k);
+    const ci=list.filter(p=>p.checkedIn).length;
+    return `<div style="display:flex;align-items:center;gap:8px;font-size:12px">
+      <i style="width:9px;height:9px;border-radius:50%;background:${b.c};display:inline-block"></i>
+      <span style="flex:1">${b.k}</span>
+      <span style="color:#9A9A9A">報到 <b style="color:#111">${ci}</b> / ${list.length}</span></div>`;
+  }).join('')||'<p class="hint">尚無名單</p>';
+}
+
+function renderList(){
+  const q=$('#q').value.trim().toLowerCase(), box=$('#plist');
+  let rows=S.parents.map(p=>({p,st:statusOf(p)}))
+    .filter(o=>filter==='all'||o.st===filter)
+    .filter(o=>!bfilter||o.p.branch===bfilter)
+    .filter(o=>!q||(label(o.p)+' '+(o.p.student||'')+' '+(o.p.branch||'')).toLowerCase().includes(q));
+  const ord={waiting:0,none:1,seated:2};
+  rows.sort((a,b)=>(ord[a.st]-ord[b.st])||((b.p.checkinAt||0)-(a.p.checkinAt||0)));
+
+  if(!rows.length){
+    box.innerHTML=S.parents.length
+      ? `<div class="empty">沒有符合的資料</div>`
+      : `<div class="empty">還沒有名單<br>請到 <b>名單</b> 分頁匯入家長<br><br>也可以現場直接新增</div>`;
+    return;
+  }
+  box.innerHTML=rows.map(({p,st})=>{
+    const c=bcolor(p.branch), meta=[];
+    meta.push(p.branch||'未分校');
+    if(st==='seated')meta.push(`<span class="sc">${mainSeatCode(p.id)}</span>`);
+    if(st!=='none')meta.push(`${p.count||1} 位`);
+    const pay=`<button class="pay${p.paid?' on':''}" data-act="pay" data-id="${p.id}" title="繳費狀態">$</button>`;
+    let right;
+    if(st==='none'){
+      right=pay+`<div class="stepper"><button data-act="dec" data-id="${p.id}">−</button>
+        <span>${p.count||1}</span><button data-act="inc" data-id="${p.id}">＋</button></div>
+        <button class="act go" data-act="checkin" data-id="${p.id}" style="background:${c}">報到</button>`;
+    }else if(st==='waiting'){
+      right=pay+`<button class="act ghost" data-act="uncheck" data-id="${p.id}">取消</button>`;
+    }else{
+      right=pay+`<button class="act ghost" data-act="unseat" data-id="${p.id}">離席</button>`;
+    }
+    return `<div class="prow ${st}${picked===p.id?' picked':''}" data-id="${p.id}" style="--c:${c}"
+      ${st==='waiting'?'draggable="true"':''}>
+      <div class="pinfo"><div class="pname"><i></i>${label(p)}</div>
+      <div class="pmeta">${meta.join('　·　')}</div></div>${right}</div>`;
+  }).join('');
+  wireList();
+}
+
+function wireList(){
+  $$('#plist [data-act]').forEach(b=>b.onclick=e=>{
+    e.stopPropagation();
+    const p=P(b.dataset.id); if(!p)return;
+    switch(b.dataset.act){
+      case 'pay':p.paid=!p.paid;break;
+      case 'inc':p.count=Math.min(6,(p.count||1)+1);break;
+      case 'dec':p.count=Math.max(1,(p.count||1)-1);break;
+      case 'checkin':
+        p.checkedIn=true;p.checkinAt=Date.now();
+        picked=p.id;document.body.classList.add('picking');
+        banner(`${label(p)}（${p.count||1} 位）已報到 — 點座位入座`);
+        if(window.innerWidth<=860)document.body.classList.remove('sheet');
+        break;
+      case 'uncheck':unseat(p.id);p.checkedIn=false;p.checkinAt=null;if(picked===p.id)clearPick();break;
+      case 'unseat':
+        unseat(p.id);picked=p.id;document.body.classList.add('picking');
+        banner(`${label(p)} 已離席 — 點座位重新安排`);
+        if(window.innerWidth<=860)document.body.classList.remove('sheet');
+        break;
+    }
+    commit();
+  });
+  $$('#plist .prow[draggable]').forEach(r=>{
+    r.ondragstart=e=>{e.dataTransfer.setData('text/plain',r.dataset.id);e.dataTransfer.effectAllowed='move';};
+    r.onclick=()=>{
+      if(picked===r.dataset.id){clearPick();hideBanner();}
+      else{
+        picked=r.dataset.id;document.body.classList.add('picking');
+        const p=P(picked);
+        banner(`${label(p)}（${p.count||1} 位）— 點座位入座`);
+        if(window.innerWidth<=860)document.body.classList.remove('sheet');
+      }
+      renderList();
+    };
+  });
+}
+
+/* ===================== 老師 ===================== */
+function renderTeachers(){
+  const box=$('#tlist');
+  if(!S.teachers.length){box.innerHTML='<p class="hint">尚未新增老師</p>';return;}
+  box.innerHTML=S.teachers.map(t=>{
+    const code=mainSeatCode(t.id);
+    return `<div class="prow${picked===t.id?' picked':''}" data-tid="${t.id}" style="--c:${bcolor(t.branch)}">
+      <div class="pinfo"><div class="pname"><i></i>${t.name}</div>
+      <div class="pmeta">${t.branch||'未分校'}　·　${code?'座位 <span class="sc">'+code+'</span>':'未入座'}</div></div>
+      ${code?`<button class="act ghost" data-tact="off" data-id="${t.id}">離席</button>`:''}
+      <button class="act ghost" data-tact="del" data-id="${t.id}">刪除</button></div>`;
+  }).join('');
+  $$('#tlist [data-tact]').forEach(b=>b.onclick=e=>{
+    e.stopPropagation();
+    if(b.dataset.tact==='off')unseat(b.dataset.id);
+    else{unseat(b.dataset.id);S.teachers=S.teachers.filter(x=>x.id!==b.dataset.id);}
+    commit();
+  });
+  $$('#tlist .prow').forEach(r=>r.onclick=()=>{
+    const id=r.dataset.tid;
+    if(picked===id){clearPick();hideBanner();}
+    else{picked=id;document.body.classList.add('picking');
+      banner(`${T(id).branch||''} ${T(id).name} 老師 — 點座位補位`);
+      if(window.innerWidth<=860)document.body.classList.remove('sheet');}
+    renderTeachers();
+  });
+}
+$('#tAdd').onclick=()=>{
+  const n=$('#tName').value.trim();
+  if(!n)return toast('請輸入姓名',true);
+  S.teachers.push({id:uid(),name:n,branch:$('#tBranch').value});
+  $('#tName').value='';commit();
+};
+$('#tName').onkeydown=e=>{if(e.key==='Enter')$('#tAdd').click();};
+
+$('#autoFill').onclick=()=>{
+  if(!S.teachers.length)return toast('請先新增老師名單',true);
+  const pool=S.teachers.filter(t=>!seatsOf(t.id).length);
+  let n=0;
+  for(const tb of S.layout.tables){
+    let occ=0; const bs=[];
+    for(let i=0;i<tb.seats;i++){
+      const a=S.assign[key(tb.id,i)];
+      if(!a)continue;
+      occ++;
+      const o=who(a.pid);
+      if(o&&o.branch)bs.push(o.branch);
+    }
+    if(occ===0||occ===tb.seats)continue;            // 空桌或已滿都略過
+    for(let i=0;i<tb.seats;i++){
+      if(!free(tb.id,i)||!pool.length)continue;
+      let k=pool.findIndex(t=>bs.includes(t.branch)); // 優先派同分校的老師
+      if(k<0)k=0;
+      S.assign[key(tb.id,i)]={pid:pool.splice(k,1)[0].id,main:true,t:true};
+      n++;
+    }
+    if(!pool.length)break;
+  }
+  commit();
+  toast(n?`已安排 ${n} 位老師補位`+(pool.length?'':'（老師已用完）'):'沒有需要補的空位');
+};
+$('#clearTeach').onclick=()=>{
+  Object.keys(S.assign).forEach(k=>{if(S.assign[k].t)delete S.assign[k];});
+  commit();toast('已清空老師座位');
+};
+
+/* ===================== 座位互動 ===================== */
+function wireStage(){
+  $$('#world .seat').forEach(s=>{
+    const tid=s.dataset.tid, idx=+s.dataset.idx;
+    s.ondragover=e=>{if(!editing){e.preventDefault();s.classList.add('drop');}};
+    s.ondragleave=()=>s.classList.remove('drop');
+    s.ondrop=e=>{
+      e.preventDefault();s.classList.remove('drop');
+      const id=e.dataTransfer.getData('text/plain');
+      if(id&&place(id,tid,idx)){clearPick();hideBanner();commit();}
+    };
+    s.onclick=e=>{
+      e.stopPropagation();
+      if(editing){selId=tid;render();return;}
+      const a=S.assign[key(tid,idx)];
+      if(picked){
+        if(place(picked,tid,idx)){clearPick();hideBanner();commit();}
+        return;
+      }
+      if(a){
+        const o=who(a.pid);
+        if(o&&confirm(`${o.name} 要離席嗎？`)){unseat(a.pid);commit();}
+      }else{
+        toast('先在左側點一位待入座的家長或老師');
+      }
+    };
+  });
+  if(editing){
+    $$('#world .table').forEach(el=>{
+      el.onpointerdown=e=>{
+        const t=S.layout.tables.find(x=>x.id===el.dataset.tid);
+        selId=t.id;renderLayoutPanel();
+        $$('#world .table').forEach(x=>x.classList.toggle('sel',x.dataset.tid===t.id));
+        const sx=e.clientX,sy=e.clientY,ox=t.x,oy=t.y;let moved=false;
+        el.setPointerCapture(e.pointerId);
+        el.onpointermove=m=>{
+          const dx=(m.clientX-sx)/view.z, dy=(m.clientY-sy)/view.z;
+          if(Math.abs(dx)+Math.abs(dy)>3)moved=true;
+          t.x=Math.round((ox+dx)/5)*5;t.y=Math.round((oy+dy)/5)*5;
+          el.style.left=t.x+'px';el.style.top=t.y+'px';
+        };
+        el.onpointerup=()=>{el.onpointermove=el.onpointerup=null;moved?commit():save();};
+        e.stopPropagation();
+      };
+    });
+  }
+}
+
+/* ===================== 畫布 縮放/平移（含雙指） ===================== */
+(function(){
+  const st=$('#stage');
+  let drag=false,sx,sy,ox,oy;
+  const pts=new Map(); let pinch=null;
+
+  st.addEventListener('pointerdown',e=>{
+    pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size===2){
+      drag=false;
+      const[a,b]=[...pts.values()];
+      pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:view.z,
+             cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,vx:view.x,vy:view.y};
+      return;
+    }
+    if(e.target.closest('.table'))return;
+    drag=true;sx=e.clientX;sy=e.clientY;ox=view.x;oy=view.y;
+    st.setPointerCapture(e.pointerId);st.style.cursor='grabbing';
+  });
+  st.addEventListener('pointermove',e=>{
+    if(pts.has(e.pointerId))pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pinch&&pts.size===2){
+      const[a,b]=[...pts.values()];
+      const d=Math.hypot(a.x-b.x,a.y-b.y);
+      const nz=Math.min(2.5,Math.max(.12,pinch.z*(d/pinch.d)));
+      const r=st.getBoundingClientRect();
+      const mx=pinch.cx-r.left,my=pinch.cy-r.top;
+      view.x=mx-(mx-pinch.vx)*(nz/pinch.z);
+      view.y=my-(my-pinch.vy)*(nz/pinch.z);
+      view.z=nz;applyView();return;
+    }
+    if(!drag)return;
+    view.x=ox+(e.clientX-sx);view.y=oy+(e.clientY-sy);applyView();
+  });
+  const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;drag=false;st.style.cursor='';};
+  st.addEventListener('pointerup',up);
+  st.addEventListener('pointercancel',up);
+
+  st.addEventListener('wheel',e=>{
+    e.preventDefault();
+    const r=st.getBoundingClientRect();
+    const mx=e.clientX-r.left,my=e.clientY-r.top;
+    const nz=Math.min(2.5,Math.max(.12,view.z*(e.deltaY<0?1.12:1/1.12)));
+    view.x=mx-(mx-view.x)*(nz/view.z);view.y=my-(my-view.y)*(nz/view.z);
+    view.z=nz;applyView();
+  },{passive:false});
+
+  st.addEventListener('click',e=>{
+    if(e.target.id==='stage'||e.target.id==='world'){
+      if(picked){clearPick();hideBanner();renderList();renderTeachers();}
+      if(editing&&selId){selId=null;render();}
+    }
+  });
+})();
+function zoomBy(f){
+  const r=$('#stage').getBoundingClientRect(),mx=r.width/2,my=r.height/2;
+  const nz=Math.min(2.5,Math.max(.12,view.z*f));
+  view.x=mx-(mx-view.x)*(nz/view.z);view.y=my-(my-view.y)*(nz/view.z);
+  view.z=nz;applyView();
+}
+function fit(){
+  const r=$('#stage').getBoundingClientRect();
+  const pad=window.innerWidth<=860?30:70;
+  const z=Math.min((r.width-pad)/S.layout.room.w,(r.height-pad-(window.innerWidth<=860?54:0))/S.layout.room.h);
+  view.z=z;
+  view.x=(r.width-S.layout.room.w*z)/2;
+  view.y=(r.height-S.layout.room.h*z)/2-(window.innerWidth<=860?22:0);
+  applyView();
+}
+$('#zIn').onclick=()=>zoomBy(1.2);
+$('#zOut').onclick=()=>zoomBy(1/1.2);
+$('#zFit').onclick=fit;
+
+/* ===================== 版面編輯 ===================== */
+function renderLayoutPanel(){
+  $('#editToggle').textContent=editing?'完成編輯':'開啟編輯版面';
+  document.body.classList.toggle('editing',editing);
+  $('#roomW').value=S.layout.room.w;$('#roomH').value=S.layout.room.h;
+  const t=S.layout.tables.find(x=>x.id===selId);
+  $('#selBox').style.display=(editing&&t)?'':'none';
+  if(t){$('#selLabel').textContent=t.label;$('#selName').value=t.label;$('#seatCount').textContent=t.seats;}
+}
+$('#editToggle').onclick=()=>{editing=!editing;selId=null;clearPick();render();};
+$('#selName').oninput=e=>{const t=S.layout.tables.find(x=>x.id===selId);
+  if(t){t.label=e.target.value;$('#selLabel').textContent=t.label;renderStage();save();}};
+$('#seatPlus').onclick=()=>{const t=S.layout.tables.find(x=>x.id===selId);if(t&&t.seats<10){t.seats++;commit();}};
+$('#seatMinus').onclick=()=>{const t=S.layout.tables.find(x=>x.id===selId);
+  if(t&&t.seats>1){delete S.assign[key(t.id,t.seats-1)];t.seats--;commit();}};
+$('#selDel').onclick=()=>{
+  const t=S.layout.tables.find(x=>x.id===selId);
+  if(!t||!confirm(`刪除 ${t.label}？`))return;
+  for(let i=0;i<t.seats;i++)delete S.assign[key(t.id,i)];
+  S.layout.tables=S.layout.tables.filter(x=>x.id!==t.id);selId=null;commit();
+};
+const maxY=()=>S.layout.tables.reduce((a,t)=>Math.max(a,t.y),ROW_Y0-ROW_PITCH);
+$('#addTable').onclick=()=>{
+  const t={id:'t'+uid(),label:'新'+(S.layout.tables.length+1),x:COL_X[0],y:maxY()+ROW_PITCH,seats:3};
+  S.layout.tables.push(t);
+  if(t.y+TABLE_H+40>S.layout.room.h)S.layout.room.h=t.y+TABLE_H+60;
+  editing=true;selId=t.id;commit();
+};
+$('#addRow').onclick=()=>{
+  const y=maxY()+ROW_PITCH, n=Math.round((y-ROW_Y0)/ROW_PITCH);
+  COL_X.forEach((x,c)=>S.layout.tables.push({id:'t'+uid(),label:(ROW_LETTER[n]||'Z')+(c+1),x,y,seats:3}));
+  if(y+TABLE_H+40>S.layout.room.h)S.layout.room.h=y+TABLE_H+60;
+  editing=true;commit();fit();
+};
+$('#roomW').onchange=e=>{S.layout.room.w=Math.max(400,+e.target.value||1346);commit();};
+$('#roomH').onchange=e=>{S.layout.room.h=Math.max(400,+e.target.value||1001);commit();};
+$('#resetLayout').onclick=()=>{
+  if(!confirm('還原成預設 6 排 × 4 組 × 3 位？所有入座紀錄會清空。'))return;
+  S.layout=defaultLayout();S.assign={};selId=null;commit();fit();
+};
+
+/* ===================== 名單 ===================== */
+function parseBulk(txt,defBranch){
+  const out=[];
+  txt.split(/\r?\n/).forEach(line=>{
+    const s=line.trim(); if(!s)return;
+    let f=/[,，\t]/.test(s)?s.split(/[,，\t]/):s.split(/\s+/);
+    f=f.map(x=>x.trim()).filter(Boolean);
+    if(!f.length)return;
+    let branch=defBranch;
+    const bi=f.findIndex(x=>BRANCHES.some(b=>b.k===x));
+    if(bi>=0){branch=f[bi];f.splice(bi,1);}
+    let paid=false;
+    const pi=f.findIndex(x=>/^(已繳|已繳費|繳清|已付|paid|Y|y)$/.test(x));
+    if(pi>=0){paid=true;f.splice(pi,1);}
+    else{
+      const ui=f.findIndex(x=>/^(未繳|未繳費|未付|unpaid|N|n)$/.test(x));
+      if(ui>=0)f.splice(ui,1);
+    }
+    let count=1;
+    const ni=f.findIndex(x=>/^\d+$/.test(x));
+    if(f.length>1&&ni>=0){count=Math.min(6,Math.max(1,+f[ni]));f.splice(ni,1);}
+    if(!f.length)return;
+    out.push({id:uid(),student:f[0],branch,count,paid,checkedIn:false,checkinAt:null});
+  });
+  return out;
+}
+function addParents(list,replace){
+  if(replace){S.parents=[];S.assign={};}
+  const seen=new Set(S.parents.map(p=>(p.student||'')+'|'+(p.branch||'')));
+  let n=0;
+  list.forEach(p=>{
+    const k=p.student+'|'+p.branch;
+    if(seen.has(k))return;
+    seen.add(k);S.parents.push(p);n++;
+  });
+  commit();
+  toast(`已加入 ${n} 位`+(list.length-n?`，略過重複 ${list.length-n} 位`:''));
+}
+$('#bulkAdd').onclick=()=>{
+  const l=parseBulk($('#bulk').value,$('#bulkBranch').value);
+  if(!l.length)return toast('沒有讀到資料',true);
+  addParents(l,false);$('#bulk').value='';
+};
+$('#bulkReplace').onclick=()=>{
+  const l=parseBulk($('#bulk').value,$('#bulkBranch').value);
+  if(!l.length)return toast('沒有讀到資料',true);
+  if(!confirm('取代整份名單？現有報到與入座紀錄都會清空。'))return;
+  addParents(l,true);$('#bulk').value='';
+};
+$('#walkAdd').onclick=()=>{
+  const s=$('#walkStu').value.trim();
+  if(!s)return toast('請輸入學生姓名',true);
+  S.parents.push({id:uid(),student:s,branch:$('#walkBranch').value,
+    count:1,paid:false,checkedIn:false,checkinAt:null});
+  $('#walkStu').value='';
+  commit();toast(`已加入 ${s}家長`);
+};
+$('#walkStu').onkeydown=e=>{if(e.key==='Enter')$('#walkAdd').click();};
+$('#auditToggle').onclick=()=>{
+  const on=document.body.classList.toggle('audit');
+  $('#auditToggle').textContent=on?'關閉對帳檢視':'開啟對帳檢視';
+  $('#auditToggle').classList.toggle('dark',on);
+};
+$('#resetSeats').onclick=()=>{if(confirm('清空所有入座？')){S.assign={};commit();}};
+$('#resetCheckin').onclick=()=>{if(confirm('清空報到紀錄？')){S.assign={};
+  S.parents.forEach(p=>{p.checkedIn=false;p.checkinAt=null;});commit();}};
+$('#resetAll').onclick=()=>{if(confirm('清空名單與所有紀錄？無法復原。')){
+  S.parents=[];S.assign={};commit();}};
+
+/* ===================== 介面 ===================== */
+$$('.tab').forEach(t=>t.onclick=()=>{
+  $$('.tab').forEach(x=>x.classList.remove('active'));
+  $$('.panel').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');$('#p-'+t.dataset.tab).classList.add('active');
+  if(window.innerWidth<=860)document.body.classList.add('sheet');
+});
+$('#handle').onclick=()=>document.body.classList.toggle('sheet');
+$('#q').oninput=renderList;
+$$('#filters .chip').forEach(c=>c.onclick=()=>{
+  $$('#filters .chip').forEach(x=>x.classList.remove('active'));
+  c.classList.add('active');filter=c.dataset.f;renderList();
+});
+
+/* ===================== 匯出 ===================== */
+$('#btnPrint').onclick=()=>window.print();
+$('#btnCsv').onclick=()=>{
+  const rows=[['座位','身分','分校','顯示名稱','學生','人數','繳費','報到時間']];
+  S.layout.tables.forEach(t=>{
+    for(let i=0;i<t.seats;i++){
+      const a=S.assign[key(t.id,i)];
+      if(!a||!a.main)continue;
+      const o=who(a.pid);if(!o)continue;
+      rows.push([`${t.label}-${i+1}`,a.t?'老師':'家長',o.branch||'',
+        a.t?o.name:label(o),o.student||'',a.t?1:(o.count||1),
+        a.t?'':(o.paid?'已繳':'未繳'),
+        o.checkinAt?new Date(o.checkinAt).toLocaleString('zh-TW'):'']);
+    }
+  });
+  S.parents.filter(p=>p.checkedIn&&!seatsOf(p.id).length).forEach(p=>
+    rows.push(['（未入座）','家長',p.branch||'',label(p),p.student||'',p.count||1,
+      p.paid?'已繳':'未繳',p.checkinAt?new Date(p.checkinAt).toLocaleString('zh-TW'):'']));
+  S.parents.filter(p=>!p.checkedIn).forEach(p=>
+    rows.push(['（未報到）','家長',p.branch||'',label(p),p.student||'',p.count||1,
+      p.paid?'已繳':'未繳','']));
+  const csv='\uFEFF'+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download=`座位表_${new Date().toISOString().slice(0,10)}.csv`;a.click();
+};
+
+/* ===================== 同步設定 ===================== */
+$('#btnSync').onclick=()=>{
+  $('#syncUrl').value=cfg.url||'';$('#syncRoom').value=cfg.room||'default';
+  $('#syncMask').classList.add('show');
+};
+$('#syncCancel').onclick=()=>$('#syncMask').classList.remove('show');
+$('#syncSave').onclick=()=>{
+  cfg.url=$('#syncUrl').value.trim();
+  cfg.room=$('#syncRoom').value.trim()||'default';
+  save();$('#syncMask').classList.remove('show');startSync();
+  if(cfg.url)setTimeout(push,600);
+  toast(cfg.url?'已啟用共用同步':'已切回單機模式');
+};
+$('#syncMask').onclick=e=>{if(e.target.id==='syncMask')$('#syncMask').classList.remove('show');};
+
+/* ===================== 啟動 ===================== */
+load();
+(function(){
+  const u=new URLSearchParams(location.search);
+  if(u.get('url')){cfg.url=u.get('url');cfg.room=u.get('room')||'default';save();}
+})();
+render();fit();startSync();
+window.addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(fit,250);});
+</script>
+</body>
+</html>

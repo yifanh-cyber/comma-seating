@@ -142,7 +142,7 @@ body.audit .pay:not(.on){border-color:var(--red);color:var(--red)}
 .seat .sn.long{font-size:12.5px;line-height:1.08}
 .seat.occ{background:var(--c,var(--red));border-color:var(--c,var(--red));color:#fff}
 .seat.occ .sn{font-weight:900}
-.seat.occ.extra{opacity:.52}
+.seat.occ.extra{opacity:.88}
 .seat.teach{background:var(--black);border-color:var(--black);color:#fff}
 .seat.teach::after{content:'師';position:absolute;top:1px;right:3px;font-size:9px;
   font-weight:700;opacity:.55;letter-spacing:0}
@@ -650,7 +650,7 @@ function renderStage(){
         }else{
           s.className='seat occ'+(a.main?'':' extra')+((o&&!o.paid)?' unpaid':'');
           s.style.setProperty('--c',bcolor(o&&o.branch));
-          const txt=a.main?shortLabel(o):'同行';
+          const txt=shortLabel(o);   /* 同行者直接重複同一個名字 */
           s.innerHTML=`<span class="sn${lg(txt)}">${txt}</span>`;
           s.title=`${label(o)}　${o&&o.branch||''}　${t.label}-${i+1}`;
         }

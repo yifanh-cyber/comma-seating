@@ -75,6 +75,11 @@ select.field{background:var(--white) url("data:image/svg+xml;utf8,<svg xmlns='ht
 .searchwrap{padding:11px 12px 9px;position:sticky;top:0;background:var(--white);z-index:5;
   border-bottom:1px solid var(--line)}
 .chips{display:flex;gap:5px;margin-top:8px}
+/* 搜尋框旁邊的「臨時加人」：電腦版看不到抽屜握把上那顆，所以這裡也要有入口。
+   選擇器要寫兩層 —— .wbtn{width:100%} 在後面，單一層的 .qwalk 會被它蓋掉 */
+.qrow{display:flex;gap:6px}
+.qrow #q{flex:1;min-width:0}
+.qrow .qwalk{width:auto;flex:none;padding:0 12px;font-size:12px;white-space:nowrap}
 .chip{flex:1;padding:6px 2px;border-radius:7px;border:1px solid var(--line);background:var(--white);
   font-size:11.5px;color:#8A8A8A;text-align:center;transition:.15s;white-space:nowrap}
 .chip.active{background:var(--black);color:#fff;border-color:var(--black);font-weight:700}
@@ -110,6 +115,11 @@ select.field{background:var(--white) url("data:image/svg+xml;utf8,<svg xmlns='ht
 .pname{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   display:flex;align-items:center;gap:6px}
 .pname i{width:8px;height:8px;border-radius:50%;background:var(--c,#CCC);flex:none}
+/* 名字先截斷，後面的小籤不要被擠掉 */
+.pname .pn{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pname .lt,.pname .wk{flex:none;font-size:10px;font-weight:800;border-radius:999px;padding:1px 6px}
+.pname .lt{color:var(--red);background:#FFF0F2;border:1px solid #F3C9CD}
+.pname .wk{color:#6E6E6E;background:var(--soft);border:1px solid var(--line)}
 .pmeta{font-size:11px;color:#9A9A9A;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pmeta .sc{color:var(--c,var(--red));font-weight:900}
 .stepper{display:flex;align-items:center;border:1px solid var(--line);border-radius:7px;overflow:hidden;flex:none}
@@ -259,6 +269,17 @@ body.moving .seat.swapok::after{content:'⇄';position:absolute;top:0;right:3px;
 .modal label{font-size:12px;font-weight:700;display:block;margin-bottom:5px}
 .modal .row{display:flex;gap:8px;justify-content:flex-end;padding-top:4px}
 /* 老師的「要照顧的學生」勾選清單 */
+/* 手機打橫只有 375 高，彈窗照原本的留白會把「加入並報到」推到畫面外，要捲才按得到。
+   報到台很可能就是一支橫著拿的手機，所以這裡把說明藏掉、留白縮一輪 */
+@media (max-height:430px){
+  .modal{max-height:94vh}
+  .modal h3{padding:12px 18px 0;font-size:15px}
+  .modal .body{padding:10px 18px 14px;gap:9px}
+  #walkMask .hint,#copyMask .hint{display:none}
+}
+.wkrow{display:flex;gap:12px;align-items:flex-end}
+.wkrow .wbtn{padding:9px 10px}
+.wkrow .wbtn.on{background:#111;color:#fff;border-color:#111;font-weight:800}
 .kidslist{max-height:44vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
 .kidslist label{display:flex;align-items:center;gap:8px;margin:0;padding:8px 10px;font-size:13px;
   font-weight:500;border-bottom:1px solid var(--soft);cursor:pointer}
@@ -273,10 +294,13 @@ body.moving .seat.swapok::after{content:'⇄';position:absolute;top:0;right:3px;
 
 /* ===== mobile ===== */
 .fab{display:none}
-/* 平板（iPad 橫放 1024、11"/12.9" Pro）也走抽屜版面：右邊那條 360px 的報到台會把座位表
-   擠到要左右滑才看得完。pointer:coarse 只認觸控裝置，筆電接滑鼠的不受影響。
+/* 平板打橫（iPad 1024～1194）維持「左座位圖＋右報到台」，報到台不要變成抽屜 ——
+   用戶要的「全屏」是連右邊一起填滿，不是整個螢幕都給座位表。
+   座位圖會不會要左右滑是 contentBox() 的事（只算桌子的範圍），不是靠砍掉側欄解決。
+   只有真正的手機（≤860）才收成底部抽屜。
    JS 要判斷版面時請用 mobile()，它直接問 CSS，不要再寫一次這個條件 */
-@media (max-width:860px),(max-width:1400px) and (pointer:coarse){
+@media (min-width:861px) and (max-width:1180px){:root{--sideW:316px}}
+@media (max-width:860px){
   .topbar{height:50px;padding:0 10px;gap:8px}
   .brand small{display:none}
   .shell{display:block;height:calc(100% - 50px);position:relative}
@@ -294,7 +318,11 @@ body.moving .seat.swapok::after{content:'⇄';position:absolute;top:0;right:3px;
   .handle em{font-style:normal;font-size:11.5px;color:#9A9A9A}
   /* 抽屜打開時右下角的縮放鈕整個被蓋住，所以把「全覽」也放一份在永遠看得到的握把上 */
   .handle .hfit{margin-left:auto;font-size:11px;font-weight:800;color:var(--ink);
-    border:1px solid var(--line);border-radius:999px;padding:5px 11px;background:#fff}
+    border:1px solid var(--line);border-radius:999px;padding:5px 11px;background:#fff;white-space:nowrap}
+  .handle .hfit+.hfit{margin-left:0}
+  .handle .hfit.go{background:var(--black);color:#fff;border-color:var(--black)}
+  /* 窄螢幕（375）握把上塞不下「待入座」那幾個字，先讓它消失，數字還在 */
+  @media (max-width:390px){.handle em{display:none}}
   .handle .arrow{font-size:13px;color:#9A9A9A;transition:.26s}
   body.sheet .handle .arrow{transform:rotate(180deg)}
   .handle .wcount{background:var(--red);color:#fff;font-size:11px;font-weight:900;
@@ -328,6 +356,10 @@ body.moving .seat.swapok::after{content:'⇄';position:absolute;top:0;right:3px;
 .kpi i{display:block;font-style:normal;font-size:10.5px;color:#9A9A9A;margin-bottom:2px}
 .kpi b{font-size:19px;font-weight:900;letter-spacing:-.5px;display:block;line-height:1.15}
 .kpi s{text-decoration:none;font-size:10.5px;color:#9A9A9A;display:block;white-space:nowrap}
+/* 第 7 格（臨時報名）自己落單在最後一排，攤平成一行比較不突兀 */
+.kpi:nth-child(7):last-child{grid-column:1/-1;display:flex;align-items:baseline;gap:8px}
+.kpi:nth-child(7):last-child i{margin:0;flex:1;font-size:11.5px;color:var(--ink);font-weight:700}
+.kpi:nth-child(7):last-child b{font-size:16px}
 .btable{display:flex;flex-direction:column;gap:9px}
 .brow{display:flex;align-items:center;gap:8px;font-size:12px}
 .brow .bn{width:56px;flex:none;font-weight:700;display:flex;align-items:center;gap:5px;white-space:nowrap}
@@ -405,6 +437,7 @@ body.cast .legend{font-size:13px;padding:10px 14px}
       <b>報到台</b>
       <span class="wcount" id="hCount">0</span>
       <em id="hText">待入座</em>
+      <button class="hfit go" id="hWalk" title="名單上沒有的家長，現場直接加">＋加人</button>
       <button class="hfit" id="hFit" title="收起報到台並回到全覽">全覽</button>
       <span class="arrow">▲</span>
     </div>
@@ -420,7 +453,10 @@ body.cast .legend{font-size:13px;padding:10px 14px}
     <!-- ========== 報到 ========== -->
     <div class="panel active" id="p-checkin">
       <div class="searchwrap">
-        <input class="field" id="q" placeholder="搜尋家長 / 學生…">
+        <div class="qrow">
+          <input class="field" id="q" placeholder="搜尋家長 / 學生…">
+          <button class="wbtn dark qwalk" id="walkOpen" title="名單上沒有的家長，現場直接加">＋ 臨時加人</button>
+        </div>
         <div class="chips" id="filters">
           <button class="chip active" data-f="all">全部</button>
           <button class="chip" data-f="none">未報到</button>
@@ -521,6 +557,16 @@ body.cast .legend{font-size:13px;padding:10px 14px}
         </div>
 
         <div class="box">
+          <h4>到場時間</h4>
+          <label>活動開始時間</label>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input class="field" id="startAt" type="time" step="300" style="flex:1">
+            <button class="wbtn" id="startClear" style="width:auto;flex:none;padding:9px 12px">清除</button>
+          </div>
+          <div id="lateBox" style="margin-top:11px"></div>
+        </div>
+
+        <div class="box">
           <h4>繳費狀況</h4>
           <div id="payBox"></div>
           <p class="hint" style="margin:10px 0 9px">座位表上<b>未繳</b>平常只有一個很小的白點，家長看不出來。<br>開啟<b>對帳檢視</b>後，未繳的座位會亮出<b style="color:var(--red)">紅框</b>，一眼就看得到；<b>對完記得關掉</b>，也不要在投影時開。</p>
@@ -530,7 +576,9 @@ body.cast .legend{font-size:13px;padding:10px 14px}
         <div class="box">
           <h4>未到原因統整</h4>
           <div id="whyBox"></div>
-          <p class="hint" style="margin-top:9px">在「報到」或「名單」分頁，未報到的那一列可以直接選原因。</p>
+          <p class="hint" style="margin:9px 0 10px">在「報到」或「名單」分頁，未報到的那一列可以<b>直接打字</b>記原因。</p>
+          <button class="wbtn" id="copyAbsent">複製未到追蹤清單</button>
+          <p class="hint" style="margin-top:7px">複製成純文字、依分校分組，<b>貼到 LINE 不會跑版</b>，可以直接丟給各分校老師關心。</p>
         </div>
       </div>
     </div>
@@ -593,6 +641,42 @@ body.cast .legend{font-size:13px;padding:10px 14px}
   </div>
 </div>
 
+<div class="mask" id="walkMask">
+  <div class="modal">
+    <h3>臨時加人</h3>
+    <div class="body">
+      <p class="hint" style="margin:0">名單上沒有的家長，現場直接加。按下去會<b>直接報到</b>並進入待入座，橫幅會寫出建議座位。</p>
+      <div><label>學生姓名</label><input class="field" id="wkStu" placeholder="例如 王小明" maxlength="12"></div>
+      <div><label>分校</label><select class="field" id="wkBranch"></select></div>
+      <div class="wkrow">
+        <div>
+          <label>人數</label>
+          <div class="stepper"><button id="wkMinus">−</button><span id="wkCount">1</span><button id="wkPlus">＋</button></div>
+        </div>
+        <div style="flex:1">
+          <label>繳費</label>
+          <button class="wbtn" id="wkPaid">未繳</button>
+        </div>
+      </div>
+      <div class="row">
+        <button class="tbtn" id="wkCancel">取消</button>
+        <button class="tbtn primary" id="wkAdd">加入並報到</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="copyMask">
+  <div class="modal">
+    <h3>複製未到追蹤清單</h3>
+    <div class="body">
+      <p class="hint" style="margin:0">瀏覽器擋住了自動複製。請在下面的文字框<b>長按／全選</b>後自行複製，再貼到 LINE。</p>
+      <textarea class="field" id="copyText" style="height:38vh;font-size:12.5px;line-height:1.7" readonly></textarea>
+      <div class="row"><button class="tbtn primary" id="copyClose">關閉</button></div>
+    </div>
+  </div>
+</div>
+
 <div class="mask" id="kidsMask">
   <div class="modal">
     <h3 id="kidsTitle">要照顧的學生</h3>
@@ -648,7 +732,8 @@ function migrate(L){
   return L;
 }
 const isSolo=(tb,i)=>(tb.solo||[]).includes(i);
-let S={ rev:0, layout:defaultLayout(), layoutU:0, parents:[], teachers:[], assign:{}, tomb:{} };
+let S={ rev:0, layout:defaultLayout(), layoutU:0, startAt:'', startAtU:0,
+        parents:[], teachers:[], assign:{}, tomb:{} };
 let cfg={url:'',room:'default'};
 let view={z:.55,x:0,y:0};
 let editing=false, selId=null, picked=null, pickKind='p', filter='all', bfilter='';
@@ -667,6 +752,11 @@ const who=id=>P(id)||T(id);
 const label=o=>!o?'?':(o.student?o.student+'家長':(o.name||''));
 /* 座位格上只放短名：學生名／老師名 */
 const shortLabel=o=>!o?'?':(o.student||o.name||'');
+/* 姓名、未到原因這些都是人打進去的字，而且會同步到每一台裝置 —— 一台打的字會在
+   所有人的畫面上跑 innerHTML，所以凡是進 innerHTML 的字一律先過 esc()。
+   label() / shortLabel() 本身不escape，因為 CSV、複製清單那些是純文字 */
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 let toastT;
 function toast(m,err){const e=$('#toast');e.textContent=m;e.className='show'+(err?' err':'');
@@ -731,6 +821,9 @@ function mergeState(a,b){
     if((t[k]||0)>(out.tomb[k]||0))out.tomb[k]=t[k];}));
   out.layoutU=Math.max(a.layoutU||0,b.layoutU||0);
   out.layout=((b.layoutU||0)>=(a.layoutU||0)?b.layout:a.layout)||a.layout||b.layout;
+  /* 活動開始時間（遲到統計用）。'' 是合法值＝沒設定，所以不能像 layout 那樣往下 fallback */
+  out.startAtU=Math.max(a.startAtU||0,b.startAtU||0);
+  out.startAt=((b.startAtU||0)>=(a.startAtU||0)?b.startAt:a.startAt)||'';
   /* 墓碑只有「比那筆資料更新」才算數，所以刪掉後又重新加會活回來，
      而別台在刪除之後才改的那筆也會留著（寧可多一位，不要少一位） */
   const alive=(o,pre)=>!((out.tomb[pre+o.id]||0)>(o.u||0));
@@ -757,7 +850,7 @@ function mergeState(a,b){
 /* 比對「內容版本」，用來判斷還要不要再推一次，避免兩台無限互推 */
 function stateSig(s){
   if(!s)return '';
-  return JSON.stringify([s.layoutU||0,
+  return JSON.stringify([s.layoutU||0,s.startAtU||0,
     (s.parents||[]).map(o=>o.id+':'+(o.u||0)).sort(),
     (s.teachers||[]).map(o=>o.id+':'+(o.u||0)).sort(),
     Object.keys(s.assign||{}).sort().map(k=>k+':'+((s.assign[k]||{}).u||0)),
@@ -785,7 +878,7 @@ function save(){localStorage.setItem(LS,JSON.stringify(S));localStorage.setItem(
 function load(){
   try{const c=JSON.parse(localStorage.getItem(LS+'-cfg'));if(c)cfg=c;}catch(e){}
   try{const d=JSON.parse(localStorage.getItem(LS));
-    if(d&&d.layout){S=Object.assign({teachers:[],tomb:{},layoutU:0},d);migrate(S.layout);}}catch(e){}
+    if(d&&d.layout){S=Object.assign({teachers:[],tomb:{},layoutU:0,startAt:'',startAtU:0},d);migrate(S.layout);}}catch(e){}
   lastSnap=snapshot();lastFull=snapFull();
 }
 
@@ -793,13 +886,14 @@ function load(){
 let lastSnap=null,lastFull=null;
 const sigOf=o=>{const c=Object.assign({},o);delete c.u;return JSON.stringify(c);};
 function snapshot(){
-  const s={parents:{},teachers:{},assign:{},layout:JSON.stringify(S.layout)};
+  const s={parents:{},teachers:{},assign:{},layout:JSON.stringify(S.layout),startAt:S.startAt||''};
   S.parents.forEach(o=>s.parents[o.id]=sigOf(o));
   (S.teachers||[]).forEach(o=>s.teachers[o.id]=sigOf(o));
   Object.keys(S.assign).forEach(k=>s.assign[k]=sigOf(S.assign[k]));
   return s;
 }
-const snapFull=()=>JSON.stringify({parents:S.parents,teachers:S.teachers,assign:S.assign,layout:S.layout});
+const snapFull=()=>JSON.stringify({parents:S.parents,teachers:S.teachers,assign:S.assign,
+  layout:S.layout,startAt:S.startAt||''});
 function stampChanges(){
   const now=Date.now();
   S.tomb=S.tomb||{};
@@ -813,6 +907,7 @@ function stampChanges(){
   Object.keys(prevA).forEach(k=>{if(!S.assign[k])S.tomb['s:'+k]=now;});
   const ls=JSON.stringify(S.layout);
   if(!lastSnap||lastSnap.layout!==ls)S.layoutU=now;
+  if(!lastSnap||lastSnap.startAt!==(S.startAt||''))S.startAtU=now;
   lastSnap=snapshot();
 }
 
@@ -831,6 +926,7 @@ function undo(){
   if(!s)return toast('沒有可以復原的動作',true);
   const d=JSON.parse(s);
   S.parents=d.parents;S.teachers=d.teachers;S.assign=d.assign;S.layout=d.layout;
+  S.startAt=d.startAt||'';
   clearPick();hideBanner();
   commit();undoStack.pop();        // 把 commit 自己塞進去的那一筆拿掉
   toast('已復原上一步');
@@ -847,7 +943,7 @@ function applyRemote(srv){
   if(srvSig===mySig)return false;
   const m=mergeState(S,srv), mSig=stateSig(m);
   if(mSig!==mySig){
-    S=Object.assign({teachers:[],tomb:{},layoutU:0},m);
+    S=Object.assign({teachers:[],tomb:{},layoutU:0,startAt:'',startAtU:0},m);
     migrate(S.layout);
     lastSnap=snapshot();
     const bad=repairSeats();
@@ -1071,14 +1167,14 @@ function renderStage(){
           const nm=shortLabel(o);
           s.className='seat teach';
           s.style.setProperty('--c',bcolor(o&&o.branch));
-          s.innerHTML=`<span class="bdot"></span><span class="sn${lg(nm)}">${nm}</span>`;
+          s.innerHTML=`<span class="bdot"></span><span class="sn${lg(nm)}">${esc(nm)}</span>`;
           s.title=`${o&&o.branch||''} 老師 ${nm}　${t.label}-${i+1}`;
         }else{
           s.className='seat occ'+(a.main?'':' extra')+((o&&!o.paid)?' unpaid':'');
           s.style.setProperty('--c',bcolor(o&&o.branch));
           const txt=shortLabel(o);   /* 同行者直接重複同一個名字 */
           const cr=care[a.pid];
-          s.innerHTML=(cr?'<span class="kdot"></span>':'')+`<span class="sn${lg(txt)}">${txt}</span>`;
+          s.innerHTML=(cr?'<span class="kdot"></span>':'')+`<span class="sn${lg(txt)}">${esc(txt)}</span>`;
           s.title=`${label(o)}　${o&&o.branch||''}　${t.label}-${i+1}`
             +(cr?`　·　${cr.join('、')} 老師照顧`:'');
         }
@@ -1149,7 +1245,7 @@ function renderBranchUI(){
     BRANCHES.map(b=>`<button class="bchip${bfilter===b.k?' active':''}" data-b="${b.k}" style="--c:${b.c}"><i></i>${b.k}</button>`).join('');
   $$('#bfilters .bchip').forEach(c=>c.onclick=()=>{bfilter=c.dataset.b;renderBranchUI();renderList();});
 
-  ['walkBranch','bulkBranch','tBranch'].forEach(id=>{
+  ['walkBranch','bulkBranch','tBranch','wkBranch'].forEach(id=>{
     const el=$('#'+id);
     if(el.options.length)return;
     el.innerHTML=BRANCHES.map(b=>`<option value="${b.k}">${b.k}</option>`).join('');
@@ -1165,11 +1261,23 @@ function renderBranchUI(){
   }).join('')||'<p class="hint">尚無名單</p>';
 }
 
+/* ===================== 遲到 ===================== */
+/* 活動開始時間只存「時:分」（S.startAt，沒設定就是空字串），拿報到當天的那個時刻去比。
+   存整個時間戳的話，前一天先設好、隔天才用就會整個差一天。
+   回傳遲到幾分鐘；準時或提早一律 0，沒設定開始時間也回 0（＝不計算）。 */
+function lateMin(o){
+  const m=/^(\d{1,2}):(\d{2})$/.exec(S.startAt||'');
+  if(!m||!o||!o.checkedIn||!o.checkinAt)return 0;
+  const d=new Date(o.checkinAt);
+  const start=new Date(d.getFullYear(),d.getMonth(),d.getDate(),+m[1],+m[2],0,0);
+  return Math.max(0,Math.round((o.checkinAt-start)/60000));
+}
+const LATE_BUCKETS=[['準時（含提早）',n=>n===0],['遲到 1–10 分',n=>n>=1&&n<=10],
+  ['遲到 11–30 分',n=>n>=11&&n<=30],['遲到 30 分以上',n=>n>30]];
+
 /* ===================== 統計 ===================== */
 /* 未到原因是自由打字的，統整時照人數多的排前面，「未註記」固定擺最後 */
 const pct=(a,b)=>b?Math.round(a/b*100):0;
-const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>
-  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function renderStat(){
   const all=S.parents, n=all.length;
   const ci=all.filter(p=>p.checkedIn);
@@ -1182,7 +1290,8 @@ function renderStat(){
     <div class="kpi"><i>繳費率</i><b>${pct(paid.length,n)}%</b><s>${paid.length}/${n}</s></div>
     <div class="kpi"><i>未到</i><b>${n-ci.length}</b><s>組</s></div>
     <div class="kpi"><i>已入座</i><b>${Object.keys(S.assign).filter(k=>!S.assign[k].t).length}</b><s>席</s></div>
-    <div class="kpi"><i>現場待收</i><b>${owe.length}</b><s>組</s></div>`;
+    <div class="kpi"><i>現場待收</i><b>${owe.length}</b><s>組</s></div>
+    <div class="kpi"><i>臨時報名</i><b>${all.filter(p=>p.walkin).length}</b><s>組</s></div>`;
 
   $('#branchTable').innerHTML=n?BRANCHES.map(b=>{
     const list=all.filter(p=>p.branch===b.k);
@@ -1198,12 +1307,34 @@ function renderStat(){
       <span class="blab">${c}/${list.length}<br>${pd}/${list.length}</span></div>`;
   }).join(''):'<p class="hint">尚無名單</p>';
 
+  /* ---- 到場時間：沒設定開始時間就只放提示、不計算 ---- */
+  const sa=$('#startAt');
+  if(document.activeElement!==sa)sa.value=S.startAt||'';
+  if(!S.startAt){
+    $('#lateBox').innerHTML='<p class="hint" style="margin:0">填上<b>活動開始時間</b>（例如 14:00）後，'
+      +'這裡就會依報到時間自動算出遲到統計，名單上也會標出「遲到 N 分」。</p>';
+  }else if(!ci.length){
+    $('#lateBox').innerHTML='<p class="hint" style="margin:0">還沒有人報到。</p>';
+  }else{
+    const mins=ci.map(p=>lateMin(p)), late=mins.filter(x=>x>0);
+    const avg=late.length?Math.round(late.reduce((a,b)=>a+b,0)/late.length):0;
+    const bb=BRANCHES.map(b=>{
+      const c=ci.filter(p=>p.branch===b.k&&lateMin(p)>0).length;
+      return c?`${b.k} <b>${c}</b>`:'';
+    }).filter(Boolean);
+    $('#lateBox').innerHTML=
+      LATE_BUCKETS.map(([t,f])=>`<div class="whyrow"><s>${t}</s><b>${mins.filter(f).length}</b></div>`).join('')
+      +`<div class="whyrow" style="border-top:1px solid var(--line);margin-top:5px;padding-top:7px">
+        <s>平均遲到（只算遲到的）</s><b style="color:var(--red)">${late.length?avg+' 分':'—'}</b></div>`
+      +(bb.length?`<p class="hint" style="margin:8px 0 0">各分校遲到組數：${bb.join('　·　')}</p>`:'');
+  }
+
   const unpaid=all.filter(p=>!p.paid);
   $('#payBox').innerHTML=n?`
     <div class="whyrow"><s>已繳</s><b>${paid.length}</b></div>
     <div class="whyrow"><s>未繳</s><b>${unpaid.length}</b></div>
     <div class="whyrow"><s>其中已到場（可當場收）</s><b style="color:var(--red)">${owe.length}</b></div>
-    ${owe.length?`<p class="hint" style="margin-top:6px">${owe.map(p=>(p.student||'?')+(mainSeatCode(p.id)?`<span class="sc" data-find="${p.id}">${mainSeatCode(p.id)}</span>`:'')).join('、')}</p>`:''}
+    ${owe.length?`<p class="hint" style="margin-top:6px">${owe.map(p=>esc(p.student||'?')+(mainSeatCode(p.id)?`<span class="sc" data-find="${p.id}">${mainSeatCode(p.id)}</span>`:'')).join('、')}</p>`:''}
     `:'<p class="hint">尚無名單</p>';
 
   const absent=all.filter(p=>!p.checkedIn);
@@ -1254,6 +1385,12 @@ function renderList(){
     meta.push(p.branch||'未分校');
     if(st==='seated')meta.push(`<span class="sc" data-find="${p.id}">${mainSeatCode(p.id)}</span>`);
     if(st!=='none')meta.push(`${p.count||1} 位`);
+    /* 遲到小籤跟在名字後面（.pmeta 是 nowrap+ellipsis，塞那裡會被截掉）。
+       投影模式整個側欄都 display:none，所以不用另外藏 */
+    const lm=lateMin(p);
+    const lt=lm?`<span class="lt">遲到 ${lm} 分</span>`:'';
+    /* 臨時加人也標一下，對帳時才知道這位不在原本名單上 */
+    const wk=p.walkin?'<span class="wk">臨</span>':'';
     /* 未到原因是打字的，塞在分校後面會被截掉，所以獨立一行佔滿整列 */
     const why=st==='none'?`<input class="whysel${p.why?' set':''}" data-why="${p.id}"
       placeholder="未到原因…（直接打字）" value="${esc(p.why||'')}" maxlength="40">`:'';
@@ -1270,7 +1407,7 @@ function renderList(){
     }
     return `<div class="prow ${st}${picked===p.id?' picked':''}" data-id="${p.id}" style="--c:${c}"
       ${st!=='none'?'draggable="true"':''}>
-      <div class="pinfo"><div class="pname"><i></i>${label(p)}</div>
+      <div class="pinfo"><div class="pname"><i></i><span class="pn">${esc(label(p))}</span>${wk}${lt}</div>
       <div class="pmeta">${meta.join('　·　')}</div></div>${right}${why}</div>`;
   }).join('');
   wireList();
@@ -1349,11 +1486,11 @@ function renderTeachers(){
     const code=mainSeatCode(t.id), fl=seatless(t), kids=kidsOf(t);
     const kline=kids.length?`<div class="kline">顧 <b>${kids.length}</b> 位：`+kids.map(p=>{
       const c=mainSeatCode(p.id);
-      return c?`${p.student} <span class="sc" data-find="${p.id}">${c}</span>`
-              :`${p.student} <span style="color:#A8A8A8">${p.checkedIn?'待入座':'未報到'}</span>`;
+      return c?`${esc(p.student)} <span class="sc" data-find="${p.id}">${c}</span>`
+              :`${esc(p.student)} <span style="color:#A8A8A8">${p.checkedIn?'待入座':'未報到'}</span>`;
     }).join(' · ')+'</div>':'';
     return `<div class="prow trow${picked===t.id?' picked':''}${fl?' flt':''}" data-tid="${t.id}" style="--c:${bcolor(t.branch)}">
-      <div class="pinfo"><div class="pname"><i></i>${t.name}</div>
+      <div class="pinfo"><div class="pname"><i></i>${esc(t.name)}</div>
       <div class="pmeta">${t.branch||'未分校'}　·　${fl?'機動，不佔位':(code?`座位 <span class="sc" data-find="${t.id}">${code}</span>`:'未入座')}</div>${kline}</div>
       <button class="act ghost" data-tact="kids" data-id="${t.id}"
         title="指定這位老師當天要照顧的學生">顧誰</button>
@@ -1420,7 +1557,7 @@ function renderKids(){
   $('#kidsList').innerHTML=list.length?list.map(p=>{
     const c=mainSeatCode(p.id);
     return `<label style="--c:${bcolor(p.branch)}"><input type="checkbox" data-kid="${p.id}"${on.has(p.id)?' checked':''}>
-      <span class="kb"></span>${p.student}
+      <span class="kb"></span>${esc(p.student)}
       <span class="kseat">${c||(p.checkedIn?'待入座':'未報到')}</span></label>`;
   }).join(''):'<div class="none">找不到符合的學生</div>';
   $$('#kidsList [data-kid]').forEach(c=>c.onchange=()=>{
@@ -1816,11 +1953,101 @@ $('#walkAdd').onclick=()=>{
   commit();toast(`已加入 ${s}家長`);
 };
 $('#walkStu').onkeydown=e=>{if(e.key==='Enter')$('#walkAdd').click();};
+
+/* ---- 臨時加人（walk-in）----
+   現場才出現、名單上沒有的家長。報到台握把上和搜尋框旁邊各一顆入口，不用切到名單分頁。
+   加完直接當成「已報到」送進待入座，流程跟一般報到一模一樣（橫幅會寫建議座位）。
+   這筆帶 walkin:true —— 新欄位會自動進 sigOf()，同步合併不用動後端。 */
+let wkCount=1, wkPaid=false;
+function wkSync(){
+  $('#wkCount').textContent=wkCount;
+  $('#wkPaid').textContent=wkPaid?'已繳':'未繳';
+  $('#wkPaid').classList.toggle('on',wkPaid);
+}
+function openWalk(){
+  $('#wkStu').value='';
+  wkCount=1;wkPaid=false;wkSync();
+  if(cfg.lastBranch&&BRANCHES.some(b=>b.k===cfg.lastBranch))$('#wkBranch').value=cfg.lastBranch;
+  $('#walkMask').classList.add('show');
+  setTimeout(()=>$('#wkStu').focus(),60);
+}
+const closeWalk=()=>$('#walkMask').classList.remove('show');
+$('#walkOpen').onclick=openWalk;
+/* 握把本身是開關抽屜，所以這顆要擋住冒泡 */
+$('#hWalk').onclick=e=>{e.stopPropagation();openWalk();};
+$('#wkCancel').onclick=closeWalk;
+$('#walkMask').onclick=e=>{if(e.target.id==='walkMask')closeWalk();};
+$('#wkMinus').onclick=()=>{wkCount=Math.max(1,wkCount-1);wkSync();};
+$('#wkPlus').onclick=()=>{wkCount=Math.min(6,wkCount+1);wkSync();};
+$('#wkPaid').onclick=()=>{wkPaid=!wkPaid;wkSync();};
+$('#wkStu').onkeydown=e=>{if(e.key==='Enter')$('#wkAdd').click();};
+$('#wkAdd').onclick=()=>{
+  const s=$('#wkStu').value.trim();
+  if(!s)return toast('請輸入學生姓名',true);
+  const dup=S.parents.filter(p=>(p.student||'')===s);
+  if(dup.length&&!confirm(
+    `名單上已有「${s}」（${dup.map(p=>p.branch||'未分校').join('、')}），確定還要再新增一位？`))return;
+  const p={id:uid(),student:s,branch:$('#wkBranch').value,count:wkCount,paid:wkPaid,
+    walkin:true,checkedIn:true,checkinAt:Date.now()};
+  S.parents.push(p);
+  cfg.lastBranch=p.branch;
+  closeWalk();
+  setPick(p.id);
+  banner(`${label(p)}（${p.count} 位）臨時加入並報到 — 點座位入座${suggestTxt(p.id)}`);
+  if(mobile())document.body.classList.remove('sheet');
+  commit();
+};
+/* ---- 活動開始時間（遲到統計的基準）。用 change 不用 input，
+   不然按方向鍵調時間時每一下都 commit＋推上去 ---- */
+function setStart(v){
+  if(v===(S.startAt||''))return;
+  S.startAt=v;commit();
+  toast(v?`活動開始時間設為 ${v}`:'已清除活動開始時間，不再計算遲到');
+}
+$('#startAt').onchange=()=>setStart($('#startAt').value||'');
+$('#startClear').onclick=()=>{$('#startAt').value='';setStart('');};
 $('#auditToggle').onclick=()=>{
   const on=document.body.classList.toggle('audit');
   $('#auditToggle').textContent=on?'關閉對帳檢視':'開啟對帳檢視';
   $('#auditToggle').classList.toggle('dark',on);
 };
+/* ---- 未到追蹤清單：純文字、依分校分組。LINE 不吃 markdown，所以用 ▸ ・ 這種符號
+   排版，不要用 # 或 -（貼進去會變成一坨）。只列未報到的，已報到未入座的不算 ---- */
+function absentText(){
+  const abs=S.parents.filter(p=>!p.checkedIn);
+  const room=(cfg.room&&cfg.room!=='default')?cfg.room:'';
+  /* 日期優先從場次代號抓（例 20261227逗爸逗媽逗陣學），抓不到才用今天 */
+  const m=/(20\d{2})(\d{2})(\d{2})/.exec(room);
+  const d=m?new Date(+m[1],+m[2]-1,+m[3]):new Date();
+  const L=[`【${room||'場地座位表'}】未到追蹤 ${d.getMonth()+1}/${d.getDate()}`,''];
+  BRANCHES.map(b=>b.k).concat('未分校').forEach(bk=>{
+    const g=abs.filter(p=>(p.branch||'未分校')===bk);
+    if(!g.length)return;
+    L.push(`▸ ${bk}（${g.length} 組）`);
+    g.forEach(p=>L.push(
+      `・${label(p)}（${p.count||1} 人・${p.paid?'已繳':'未繳'}）原因：${p.why||'未填'}`));
+  });
+  L.push('',`共未到 ${abs.length} 組，請各分校老師協助關心 🙏`);
+  return L.join('\n');
+}
+$('#copyAbsent').onclick=async()=>{
+  const n=S.parents.filter(p=>!p.checkedIn).length;
+  if(!n)return toast(S.parents.length?'全部都到了，沒有要追蹤的':'尚無名單',true);
+  const txt=absentText();
+  /* 非 https／舊瀏覽器沒有 clipboard API，就改跳文字框讓人自己全選複製 */
+  try{
+    if(!navigator.clipboard)throw new Error('no clipboard');
+    await navigator.clipboard.writeText(txt);
+    toast(`已複製（${n} 組）`);
+  }catch(e){
+    $('#copyText').value=txt;
+    $('#copyMask').classList.add('show');
+    setTimeout(()=>{$('#copyText').focus();$('#copyText').select();},60);
+  }
+};
+$('#copyClose').onclick=()=>$('#copyMask').classList.remove('show');
+$('#copyMask').onclick=e=>{if(e.target.id==='copyMask')$('#copyMask').classList.remove('show');};
+
 $('#resetSeats').onclick=()=>{if(confirm('清空所有入座？')){S.assign={};commit();}};
 $('#resetCheckin').onclick=()=>{if(confirm('清空報到紀錄？')){S.assign={};
   S.parents.forEach(p=>{p.checkedIn=false;p.checkinAt=null;});commit();}};
@@ -1898,7 +2125,8 @@ document.addEventListener('fullscreenchange',()=>{
 /* ===================== 匯出 ===================== */
 $('#btnPrint').onclick=()=>window.print();
 $('#btnCsv').onclick=()=>{
-  const rows=[['座位','身分','分校','顯示名稱','學生','人數','繳費','報到時間','未到原因']];
+  const at=ms=>ms?new Date(ms).toLocaleString('zh-TW'):'';
+  const rows=[['座位','身分','分校','顯示名稱','學生','人數','繳費','報到時間','遲到(分)','未到原因','臨時報名']];
   S.layout.tables.forEach(t=>{
     for(let i=0;i<t.seats;i++){
       const a=S.assign[key(t.id,i)];
@@ -1906,16 +2134,16 @@ $('#btnCsv').onclick=()=>{
       const o=who(a.pid);if(!o)continue;
       rows.push([`${t.label}-${i+1}`,a.t?'老師':'家長',o.branch||'',
         a.t?o.name:label(o),o.student||'',a.t?1:(o.count||1),
-        a.t?'':(o.paid?'已繳':'未繳'),
-        o.checkinAt?new Date(o.checkinAt).toLocaleString('zh-TW'):'']);
+        a.t?'':(o.paid?'已繳':'未繳'),at(o.checkinAt),
+        a.t?'':(lateMin(o)||''),'',a.t?'':(o.walkin?'是':'')]);
     }
   });
   S.parents.filter(p=>p.checkedIn&&!seatsOf(p.id).length).forEach(p=>
     rows.push(['（未入座）','家長',p.branch||'',label(p),p.student||'',p.count||1,
-      p.paid?'已繳':'未繳',p.checkinAt?new Date(p.checkinAt).toLocaleString('zh-TW'):'']));
+      p.paid?'已繳':'未繳',at(p.checkinAt),lateMin(p)||'','',p.walkin?'是':'']));
   S.parents.filter(p=>!p.checkedIn).forEach(p=>
     rows.push(['（未報到）','家長',p.branch||'',label(p),p.student||'',p.count||1,
-      p.paid?'已繳':'未繳','',p.why||'']));
+      p.paid?'已繳':'未繳','','',p.why||'',p.walkin?'是':'']));
   const csv='\uFEFF'+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));

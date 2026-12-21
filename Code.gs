@@ -84,12 +84,15 @@ function doGet(e) {
  */
 function mergeState_(a, b) {
   a = a || {}; b = b || {};
-  var out = { rev: Math.max(a.rev || 0, b.rev || 0) + 1, tomb: {}, parents: [], teachers: [], assign: {} };
+  var out = { rev: Math.max(a.rev || 0, b.rev || 0) + 1, tomb: {}, parents: [], teachers: [], assign: {}, startAt: '', startAtU: 0 };
   [a.tomb || {}, b.tomb || {}].forEach(function (t) {
     Object.keys(t).forEach(function (k) { if ((t[k] || 0) > (out.tomb[k] || 0)) out.tomb[k] = t[k]; });
   });
   out.layoutU = Math.max(a.layoutU || 0, b.layoutU || 0);
   out.layout = ((b.layoutU || 0) >= (a.layoutU || 0) ? b.layout : a.layout) || a.layout || b.layout;
+  // 活動開始時間（遲到統計用）。'' 是合法值＝沒設定，所以不能像 layout 那樣往下 fallback
+  out.startAtU = Math.max(a.startAtU || 0, b.startAtU || 0);
+  out.startAt = ((b.startAtU || 0) >= (a.startAtU || 0) ? b.startAt : a.startAt) || '';
   // 墓碑只有「比那筆資料更新」才算數：刪掉後重新加會活回來，別台在刪除後才改的也留著
   var alive = function (o, pre) { return !((out.tomb[pre + o.id] || 0) > (o.u || 0)); };
   ['parents', 'teachers'].forEach(function (kind, i) {

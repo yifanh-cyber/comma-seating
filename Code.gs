@@ -75,6 +75,46 @@ function doGet(e) {
   }
 }
 
+/**
+ * 逐筆合併（和 index.html 裡的 mergeState 必須一模一樣）
+ *
+ * 以前是「版本比較新的整包蓋掉舊的」，兩台同時報到時後寫的那台會把前一台的
+ * 資料整個洗掉。現在每筆家長／老師／座位都帶一個 u（最後更新時間），
+ * 刪除寫成 tomb 墓碑，合併時逐筆取比較新的那筆。
+ */
+function mergeState_(a, b) {
+  a = a || {}; b = b || {};
+  var out = { rev: Math.max(a.rev || 0, b.rev || 0) + 1, tomb: {}, parents: [], teachers: [], assign: {} };
+  [a.tomb || {}, b.tomb || {}].forEach(function (t) {
+    Object.keys(t).forEach(function (k) { if ((t[k] || 0) > (out.tomb[k] || 0)) out.tomb[k] = t[k]; });
+  });
+  out.layoutU = Math.max(a.layoutU || 0, b.layoutU || 0);
+  out.layout = ((b.layoutU || 0) >= (a.layoutU || 0) ? b.layout : a.layout) || a.layout || b.layout;
+  // 墓碑只有「比那筆資料更新」才算數：刪掉後重新加會活回來，別台在刪除後才改的也留著
+  var alive = function (o, pre) { return !((out.tomb[pre + o.id] || 0) > (o.u || 0)); };
+  ['parents', 'teachers'].forEach(function (kind, i) {
+    var pre = i ? 't:' : 'p:', m = {};
+    (a[kind] || []).concat(b[kind] || []).forEach(function (o) {
+      if (!o || !o.id) return;
+      var cur = m[o.id];
+      if (!cur || (o.u || 0) >= (cur.u || 0)) m[o.id] = o;
+    });
+    out[kind] = Object.keys(m).map(function (id) { return m[id]; }).filter(function (o) { return alive(o, pre); });
+  });
+  var am = {};
+  [a.assign || {}, b.assign || {}].forEach(function (src) {
+    Object.keys(src).forEach(function (k) {
+      var o = src[k]; if (!o) return;
+      var cur = am[k];
+      if (!cur || (o.u || 0) >= (cur.u || 0)) am[k] = o;
+    });
+  });
+  Object.keys(am).forEach(function (k) {
+    if (!((out.tomb['s:' + k] || 0) > (am[k].u || 0))) out.assign[k] = am[k];
+  });
+  return out;
+}
+
 function doPost(e) {
   var room = (e && e.parameter && e.parameter.room) || 'default';
   var lock = LockService.getScriptLock();
@@ -82,12 +122,10 @@ function doPost(e) {
     lock.waitLock(10000);
     var incoming = JSON.parse(e.postData.contents);
     var cur = readState_(room);
-    // 後到者若版本較舊就不覆蓋，避免同步打架
-    if (cur && (cur.rev || 0) > (incoming.rev || 0)) {
-      return json_({ ok: true, skipped: true, data: cur });
-    }
-    writeState_(room, incoming);
-    return json_({ ok: true, rev: incoming.rev || 0 });
+    var merged = cur ? mergeState_(cur, incoming) : incoming;
+    writeState_(room, merged);
+    // 回傳合併結果，推送端吃回來就會看到別台剛做的事
+    return json_({ ok: true, rev: merged.rev || 0, data: merged });
   } catch (err) {
     return json_({ ok: false, error: String(err) });
   } finally {

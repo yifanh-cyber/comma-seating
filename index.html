@@ -50,6 +50,7 @@ button{cursor:pointer;border:none;background:none}
 .sdot{width:7px;height:7px;border-radius:50%;background:#C9C9C9;display:inline-block;margin-right:6px;vertical-align:1px}
 .sdot.on{background:var(--ok);box-shadow:0 0 0 3px rgba(42,157,143,.16)}
 .sdot.err{background:var(--red)}
+.sdot.warn{background:#E9A23B;box-shadow:0 0 0 3px rgba(233,162,59,.18)}
 
 /* ===== shell ===== */
 .shell{display:flex;height:calc(100% - 54px)}
@@ -264,9 +265,52 @@ body.moving .seat.from{opacity:.4;border:2px dashed #fff;box-shadow:0 0 0 2px va
   .stats .pill em.sep{display:inline;color:#BBB}
   /* 手機只留現場真正會看的三個數字，名單／座位在下面的分頁和圖上都看得到 */
   .stats .pill[data-go="roster"],.stats .pill[data-go="fit"]{display:none}
-  #btnCsv,#btnPrint{display:none}
+  #btnCsv,#btnPrint,#btnCast{display:none}
   .seat .sn{font-size:15px}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  /* 手機上「復原」只留箭頭，把寬度讓給上面那排數字 */
+  #btnUndo{font-size:0;padding:5px 8px}
+  #btnUndo::before{content:'↶';font-size:14px}
+  .stats .pill[data-go="teacher"]{display:none}
 }
+
+/* ---- 統計分頁 ---- */
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:8px 9px;background:#FCFCFC}
+.kpi i{display:block;font-style:normal;font-size:10.5px;color:#9A9A9A;margin-bottom:2px}
+.kpi b{font-size:19px;font-weight:900;letter-spacing:-.5px;display:block;line-height:1.15}
+.kpi s{text-decoration:none;font-size:10.5px;color:#9A9A9A;display:block;white-space:nowrap}
+.btable{display:flex;flex-direction:column;gap:9px}
+.brow{display:flex;align-items:center;gap:8px;font-size:12px}
+.brow .bn{width:56px;flex:none;font-weight:700;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.brow .bn i{width:8px;height:8px;border-radius:50%;flex:none}
+.brow .bars{flex:1;display:flex;flex-direction:column;gap:3px}
+.bbar{position:relative;height:13px;border-radius:4px;background:#F0F0F0;overflow:hidden}
+.bbar span{position:absolute;inset:0 auto 0 0;border-radius:4px}
+.bbar em{position:absolute;right:5px;top:0;line-height:13px;font-style:normal;font-size:9.5px;
+  font-weight:800;color:#555}
+.blab{width:52px;text-align:right;font-size:10px;color:#9A9A9A;line-height:1.5}
+.whyrow{display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 0}
+.whyrow b{margin-left:auto;font-weight:900}
+.whyrow s{text-decoration:none;color:#9A9A9A;font-size:11px}
+.whysel{font-size:10.5px;color:#777;border:1px solid var(--line);border-radius:6px;
+  padding:1px 3px;background:#fff;max-width:96px}
+.whysel.set{color:var(--red);border-color:#F3C0C5;background:#FFF4F5;font-weight:700}
+
+/* ---- 投影模式：給全場看的，資訊越少越好 ---- */
+#castExit{display:none;position:fixed;right:14px;top:14px;z-index:300}
+body.cast #castExit{display:block}
+body.cast .topbar,body.cast .side,body.cast .zoomer,body.cast .banner{display:none!important}
+body.cast .shell{inset:0}
+body.cast .stage{height:100vh}
+body.cast .seat .sn{font-size:19px;font-weight:900}
+body.cast .seat.unpaid::before{display:none}
+body.cast .legend{font-size:13px;padding:10px 14px}
+
+/* 找到人：座位閃一下 */
+@keyframes seatFlash{0%,100%{box-shadow:0 0 0 0 rgba(230,57,70,0)}
+  30%{box-shadow:0 0 0 7px rgba(230,57,70,.45)}}
+.seat.flash{animation:seatFlash 1.1s ease-out 2;z-index:12}
 
 @media print{
   .topbar,.side,.zoomer,.banner,#toast,.fab{display:none!important}
@@ -285,10 +329,13 @@ body.moving .seat.from{opacity:.4;border:2px dashed #fff;box-shadow:0 0 0 2px va
   <div class="brand"><span class="dot"></span>座位表<small>家長報到</small></div>
   <div class="stats" id="stats"></div>
   <div class="spacer"></div>
+  <button class="tbtn" id="btnUndo" hidden>↶ 復原</button>
   <button class="tbtn" id="btnSync"><span class="sdot" id="syncDot"></span><span id="syncTxt">單機</span></button>
+  <button class="tbtn" id="btnCast">投影</button>
   <button class="tbtn" id="btnPrint">列印</button>
   <button class="tbtn" id="btnCsv">CSV</button>
 </header>
+<button class="tbtn" id="castExit">離開投影模式</button>
 
 <div class="shell">
   <section class="stage" id="stage">
@@ -313,6 +360,7 @@ body.moving .seat.from{opacity:.4;border:2px dashed #fff;box-shadow:0 0 0 2px va
       <button class="tab active" data-tab="checkin">報到</button>
       <button class="tab" data-tab="roster">名單</button>
       <button class="tab" data-tab="teacher">老師</button>
+      <button class="tab" data-tab="stat">統計</button>
       <button class="tab" data-tab="layout">版面</button>
     </div>
 
@@ -369,13 +417,7 @@ body.moving .seat.from{opacity:.4;border:2px dashed #fff;box-shadow:0 0 0 2px va
         <div class="box">
           <h4>各分校人數</h4>
           <div id="branchStat" style="display:flex;flex-direction:column;gap:6px"></div>
-        </div>
-
-        <div class="box">
-          <h4>繳費對帳</h4>
-          <p class="hint" style="margin-bottom:9px">名單上的 <b>$</b> 可切換已繳／未繳。座位表上只用一個很小的白點標記未繳，家長不會注意到。</p>
-          <button class="wbtn" id="auditToggle">開啟對帳檢視</button>
-          <p class="hint" id="payStat" style="margin-top:9px"></p>
+          <button class="wbtn" id="goStat" style="margin-top:9px">看出席率 · 繳費率 · 未到原因</button>
         </div>
 
         <div class="box">
@@ -407,6 +449,34 @@ body.moving .seat.from{opacity:.4;border:2px dashed #fff;box-shadow:0 0 0 2px va
             <button class="wbtn dark" id="tAdd" style="width:72px">新增</button>
           </div>
           <div id="tlist" style="display:flex;flex-direction:column;gap:6px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== 統計 ========== -->
+    <div class="panel" id="p-stat">
+      <div class="pad">
+        <div class="box">
+          <h4>今天的數字</h4>
+          <div class="kpis" id="kpis"></div>
+        </div>
+
+        <div class="box">
+          <h4>各分校出席率 · 繳費率</h4>
+          <div class="btable" id="branchTable"></div>
+        </div>
+
+        <div class="box">
+          <h4>繳費狀況</h4>
+          <div id="payBox"></div>
+          <p class="hint" style="margin:10px 0 9px">座位表上<b>未繳</b>只有一個很小的白點，家長看不出來。要核對時再開對帳檢視，對完記得關掉。</p>
+          <button class="wbtn" id="auditToggle">開啟對帳檢視</button>
+        </div>
+
+        <div class="box">
+          <h4>未到原因統整</h4>
+          <div id="whyBox"></div>
+          <p class="hint" style="margin-top:9px">在「報到」或「名單」分頁，未報到的那一列可以直接選原因。</p>
         </div>
       </div>
     </div>
@@ -508,7 +578,7 @@ function migrate(L){
   return L;
 }
 const isSolo=(tb,i)=>(tb.solo||[]).includes(i);
-let S={ rev:0, layout:defaultLayout(), parents:[], teachers:[], assign:{} };
+let S={ rev:0, layout:defaultLayout(), layoutU:0, parents:[], teachers:[], assign:{}, tomb:{} };
 let cfg={url:'',room:'default'};
 let view={z:.55,x:0,y:0};
 let editing=false, selId=null, picked=null, pickKind='p', filter='all', bfilter='';
@@ -568,41 +638,184 @@ function startMove(id){
   banner(`移動 ${fullName(id)}${n>1?`（${n} 位）`:''} — 點新的座位`);
 }
 
+/* ===================== 合併（和 Code.gs 裡那份必須一致） =====================
+   每筆家長／老師／座位都帶一個 u（最後更新時間），刪掉的寫進 tomb 當墓碑。
+   合併時逐筆取比較新的那筆，而不是整包蓋掉 —— 兩台同時報到才不會互相洗掉。 */
+function mergeState(a,b){
+  a=a||{};b=b||{};
+  const out={rev:Math.max(a.rev||0,b.rev||0)+1,tomb:{},parents:[],teachers:[],assign:{}};
+  [a.tomb||{},b.tomb||{}].forEach(t=>Object.keys(t).forEach(k=>{
+    if((t[k]||0)>(out.tomb[k]||0))out.tomb[k]=t[k];}));
+  out.layoutU=Math.max(a.layoutU||0,b.layoutU||0);
+  out.layout=((b.layoutU||0)>=(a.layoutU||0)?b.layout:a.layout)||a.layout||b.layout;
+  /* 墓碑只有「比那筆資料更新」才算數，所以刪掉後又重新加會活回來，
+     而別台在刪除之後才改的那筆也會留著（寧可多一位，不要少一位） */
+  const alive=(o,pre)=>!((out.tomb[pre+o.id]||0)>(o.u||0));
+  ['parents','teachers'].forEach((kind,i)=>{
+    const pre=i?'t:':'p:', m={};
+    (a[kind]||[]).concat(b[kind]||[]).forEach(o=>{
+      if(!o||!o.id)return;
+      const cur=m[o.id];
+      if(!cur||(o.u||0)>=(cur.u||0))m[o.id]=o;
+    });
+    out[kind]=Object.keys(m).map(id=>m[id]).filter(o=>alive(o,pre));
+  });
+  const am={};
+  [a.assign||{},b.assign||{}].forEach(src=>Object.keys(src).forEach(k=>{
+    const o=src[k];if(!o)return;
+    const cur=am[k];
+    if(!cur||(o.u||0)>=(cur.u||0))am[k]=o;
+  }));
+  Object.keys(am).forEach(k=>{
+    if(!((out.tomb['s:'+k]||0)>(am[k].u||0)))out.assign[k]=am[k];
+  });
+  return out;
+}
+/* 比對「內容版本」，用來判斷還要不要再推一次，避免兩台無限互推 */
+function stateSig(s){
+  if(!s)return '';
+  return JSON.stringify([s.layoutU||0,
+    (s.parents||[]).map(o=>o.id+':'+(o.u||0)).sort(),
+    (s.teachers||[]).map(o=>o.id+':'+(o.u||0)).sort(),
+    Object.keys(s.assign||{}).sort().map(k=>k+':'+((s.assign[k]||{}).u||0)),
+    Object.keys(s.tomb||{}).sort().map(k=>k+':'+s.tomb[k])]);
+}
+/* 兩台同時搶同一個座位時，會有人只剩半組座位 —— 整組退回待入座並提醒 */
+function repairSeats(){
+  const byPid={},bad=[];
+  Object.keys(S.assign).forEach(k=>{
+    const a=S.assign[k];if(!a||!a.pid)return;
+    (byPid[a.pid]=byPid[a.pid]||[]).push(k);
+  });
+  Object.keys(byPid).forEach(pid=>{
+    const o=who(pid);
+    const n=o?(T(pid)?1:Math.max(1,o.count||1)):0;
+    if(byPid[pid].length===n)return;
+    byPid[pid].forEach(k=>delete S.assign[k]);
+    if(o)bad.push(fullName(pid));
+  });
+  return bad;
+}
+
 /* ===================== 儲存 / 同步 ===================== */
 function save(){localStorage.setItem(LS,JSON.stringify(S));localStorage.setItem(LS+'-cfg',JSON.stringify(cfg));}
 function load(){
   try{const c=JSON.parse(localStorage.getItem(LS+'-cfg'));if(c)cfg=c;}catch(e){}
   try{const d=JSON.parse(localStorage.getItem(LS));
-    if(d&&d.layout){S=Object.assign({teachers:[]},d);migrate(S.layout);}}catch(e){}
+    if(d&&d.layout){S=Object.assign({teachers:[],tomb:{},layoutU:0},d);migrate(S.layout);}}catch(e){}
+  lastSnap=snapshot();lastFull=snapFull();
 }
-function commit(){S.rev=(S.rev||0)+1;save();render();push();}
 
-let pullTimer=null,pushing=false,pendQ=false;
+/* ---- 誰被改過：commit 時自動比對上一版，蓋時間戳並補墓碑 ---- */
+let lastSnap=null,lastFull=null;
+const sigOf=o=>{const c=Object.assign({},o);delete c.u;return JSON.stringify(c);};
+function snapshot(){
+  const s={parents:{},teachers:{},assign:{},layout:JSON.stringify(S.layout)};
+  S.parents.forEach(o=>s.parents[o.id]=sigOf(o));
+  (S.teachers||[]).forEach(o=>s.teachers[o.id]=sigOf(o));
+  Object.keys(S.assign).forEach(k=>s.assign[k]=sigOf(S.assign[k]));
+  return s;
+}
+const snapFull=()=>JSON.stringify({parents:S.parents,teachers:S.teachers,assign:S.assign,layout:S.layout});
+function stampChanges(){
+  const now=Date.now();
+  S.tomb=S.tomb||{};
+  ['parents','teachers'].forEach((kind,i)=>{
+    const pre=i?'t:':'p:', prev=(lastSnap&&lastSnap[kind])||{}, seen={};
+    (S[kind]||[]).forEach(o=>{seen[o.id]=1;if(prev[o.id]!==sigOf(o))o.u=now;});
+    Object.keys(prev).forEach(id=>{if(!seen[id])S.tomb[pre+id]=now;});
+  });
+  const prevA=(lastSnap&&lastSnap.assign)||{};
+  Object.keys(S.assign).forEach(k=>{if(prevA[k]!==sigOf(S.assign[k]))S.assign[k].u=now;});
+  Object.keys(prevA).forEach(k=>{if(!S.assign[k])S.tomb['s:'+k]=now;});
+  const ls=JSON.stringify(S.layout);
+  if(!lastSnap||lastSnap.layout!==ls)S.layoutU=now;
+  lastSnap=snapshot();
+}
+
+/* ---- 復原：存最近 12 步 ---- */
+let undoStack=[];
+function commit(){
+  if(lastFull)undoStack.push(lastFull);
+  if(undoStack.length>12)undoStack.shift();
+  stampChanges();
+  S.rev=(S.rev||0)+1;
+  lastFull=snapFull();
+  save();render();push();
+}
+function undo(){
+  const s=undoStack.pop();
+  if(!s)return toast('沒有可以復原的動作',true);
+  const d=JSON.parse(s);
+  S.parents=d.parents;S.teachers=d.teachers;S.assign=d.assign;S.layout=d.layout;
+  clearPick();hideBanner();
+  commit();undoStack.pop();        // 把 commit 自己塞進去的那一筆拿掉
+  toast('已復原上一步');
+}
+
+let pullTimer=null,pushing=false,pendQ=false,dirty=false;
 const syncUI=(st,tx)=>{$('#syncDot').className='sdot'+(st?' '+st:'');$('#syncTxt').textContent=tx;};
+const syncIdle=()=>syncUI(dirty?'warn':'on',dirty?'未同步':'同步中');
 const endpoint=()=>cfg.url?cfg.url+(cfg.url.includes('?')?'&':'?')+'room='+encodeURIComponent(cfg.room||'default'):'';
+/* 把伺服器那份合併進來。回傳 true 代表「我這邊還有伺服器沒有的資料」，要再推一次 */
+function applyRemote(srv){
+  if(!srv)return false;
+  const mySig=stateSig(S), srvSig=stateSig(srv);
+  if(srvSig===mySig)return false;
+  const m=mergeState(S,srv), mSig=stateSig(m);
+  if(mSig!==mySig){
+    S=Object.assign({teachers:[],tomb:{},layoutU:0},m);
+    migrate(S.layout);
+    lastSnap=snapshot();
+    const bad=repairSeats();
+    if(bad.length){stampChanges();S.rev=(S.rev||0)+1;dirty=true;}
+    lastFull=snapFull();
+    save();render();
+    if(bad.length)toast(bad.join('、')+' 的座位和別台撞到了，已退回待入座',true);
+  }
+  return mSig!==srvSig;
+}
 async function pull(){
   if(!cfg.url)return;
   try{
     const r=await fetch(endpoint()+'&t='+Date.now());
     const d=await r.json();
-    if(d&&d.ok&&d.data&&(d.data.rev||0)>(S.rev||0)){S=Object.assign({teachers:[]},d.data);migrate(S.layout);save();render();}
-    syncUI('on','同步中');
+    if(d&&d.ok&&applyRemote(d.data))dirty=true;
+    syncIdle();
+    if(dirty&&!pushing)push();
   }catch(e){syncUI('err','連線失敗');}
 }
 async function push(){
   if(!cfg.url)return;
+  dirty=true;
   if(pushing){pendQ=true;return;}
   pushing=true;
-  try{await fetch(endpoint(),{method:'POST',body:JSON.stringify(S)});syncUI('on','同步中');}
-  catch(e){syncUI('err','儲存失敗');}
+  try{
+    const sig=stateSig(S);
+    const r=await fetch(endpoint(),{method:'POST',body:JSON.stringify(S)});
+    const d=await r.json().catch(()=>null);
+    /* 伺服器會回傳合併後的結果，吃回來才看得到別台剛剛做的事。
+       萬一回應讀不到（Apps Script 偶爾回轉址頁），就當送到了，交給下一次 pull 對齊，
+       不然會卡在「永遠重送」的迴圈。 */
+    const more=d&&d.ok?applyRemote(d.data):false;
+    if(!more&&stateSig(S)===sig)dirty=false;
+    syncIdle();
+  }catch(e){syncUI('err','未同步 · 自動重試');}
   pushing=false;
   if(pendQ){pendQ=false;push();}
+  else if(dirty)setTimeout(()=>{if(dirty&&!pushing)push();},2000);   // 沒送成功就過兩秒再試
 }
 function startSync(){
   clearInterval(pullTimer);
-  if(!cfg.url){syncUI('','單機');return;}
-  syncUI('on','同步中');pull();pullTimer=setInterval(pull,3500);
+  if(!cfg.url){dirty=false;syncUI('','單機');return;}
+  syncIdle();pull();pullTimer=setInterval(pull,3500);
 }
+/* 斷網保護：回來馬上補推，有沒送出的東西就不要讓人把分頁關掉 */
+addEventListener('online',()=>{if(cfg.url){pull();if(dirty)push();}});
+addEventListener('offline',()=>{if(cfg.url)syncUI('err','離線 · 已存在本機');});
+addEventListener('beforeunload',e=>{
+  if(cfg.url&&dirty){e.preventDefault();e.returnValue='還有資料沒同步出去，確定要關掉嗎？';}
+});
 
 /* ===================== 座位分配 ===================== */
 const free=(t,i)=>!S.assign[key(t,i)];
@@ -650,7 +863,8 @@ function suggest(id){
 const suggestTxt=id=>{const s=suggest(id);return s?`　建議 ${s.tb.label}-${s.i+1}`:'';};
 
 /* ===================== 渲染 ===================== */
-function render(){renderStage();renderList();renderStats();renderTeachers();renderLayoutPanel();renderBranchUI();}
+function render(){renderStage();renderList();renderStats();renderTeachers();renderLayoutPanel();renderBranchUI();renderStat();
+  $('#btnUndo').hidden=!undoStack.length;}
 
 function renderStage(){
   const w=$('#world'), L=S.layout;
@@ -757,12 +971,6 @@ function renderBranchUI(){
     el.innerHTML=BRANCHES.map(b=>`<option value="${b.k}">${b.k}</option>`).join('');
   });
 
-  const unpaid=S.parents.filter(p=>!p.paid);
-  $('#payStat').innerHTML=S.parents.length
-    ? `未繳 <b style="color:#111">${unpaid.length}</b> / ${S.parents.length} 位`
-      + (unpaid.length?`　<span style="color:#B5B5B5">${unpaid.slice(0,6).map(p=>p.student||'?').join('、')}${unpaid.length>6?' …':''}</span>`:'')
-    : '尚無名單';
-
   $('#branchStat').innerHTML=BRANCHES.map(b=>{
     const list=S.parents.filter(p=>p.branch===b.k);
     const ci=list.filter(p=>p.checkedIn).length;
@@ -771,6 +979,56 @@ function renderBranchUI(){
       <span style="flex:1">${b.k}</span>
       <span style="color:#9A9A9A">報到 <b style="color:#111">${ci}</b> / ${list.length}</span></div>`;
   }).join('')||'<p class="hint">尚無名單</p>';
+}
+
+/* ===================== 統計 ===================== */
+const WHYS=['請假','臨時有事','家長未回覆','聯絡不上','已告知不出席','其他'];
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+function renderStat(){
+  const all=S.parents, n=all.length;
+  const ci=all.filter(p=>p.checkedIn);
+  const heads=ci.reduce((a,p)=>a+(p.count||1),0);
+  const paid=all.filter(p=>p.paid);
+  const owe=ci.filter(p=>!p.paid);               // 人在現場又還沒繳 —— 今天可以當場收
+  $('#kpis').innerHTML=`
+    <div class="kpi"><i>出席率</i><b>${pct(ci.length,n)}%</b><s>${ci.length}/${n} 組</s></div>
+    <div class="kpi"><i>到場人數</i><b>${heads}</b><s>人</s></div>
+    <div class="kpi"><i>繳費率</i><b>${pct(paid.length,n)}%</b><s>${paid.length}/${n}</s></div>
+    <div class="kpi"><i>未到</i><b>${n-ci.length}</b><s>組</s></div>
+    <div class="kpi"><i>已入座</i><b>${Object.keys(S.assign).filter(k=>!S.assign[k].t).length}</b><s>席</s></div>
+    <div class="kpi"><i>現場待收</i><b>${owe.length}</b><s>組</s></div>`;
+
+  $('#branchTable').innerHTML=n?BRANCHES.map(b=>{
+    const list=all.filter(p=>p.branch===b.k);
+    if(!list.length)return '';
+    const c=list.filter(p=>p.checkedIn).length, pd=list.filter(p=>p.paid).length;
+    const a=pct(c,list.length), pp=pct(pd,list.length);
+    return `<div class="brow">
+      <span class="bn"><i style="background:${b.c}"></i>${b.k}</span>
+      <span class="bars">
+        <span class="bbar"><span style="width:${a}%;background:${b.c}"></span><em>出席 ${a}%</em></span>
+        <span class="bbar"><span style="width:${pp}%;background:${b.c};opacity:.45"></span><em>繳費 ${pp}%</em></span>
+      </span>
+      <span class="blab">${c}/${list.length}<br>${pd}/${list.length}</span></div>`;
+  }).join(''):'<p class="hint">尚無名單</p>';
+
+  const unpaid=all.filter(p=>!p.paid);
+  $('#payBox').innerHTML=n?`
+    <div class="whyrow"><s>已繳</s><b>${paid.length}</b></div>
+    <div class="whyrow"><s>未繳</s><b>${unpaid.length}</b></div>
+    <div class="whyrow"><s>其中已到場（可當場收）</s><b style="color:var(--red)">${owe.length}</b></div>
+    ${owe.length?`<p class="hint" style="margin-top:6px">${owe.map(p=>(p.student||'?')+(mainSeatCode(p.id)?`<span class="sc" data-find="${p.id}">${mainSeatCode(p.id)}</span>`:'')).join('、')}</p>`:''}
+    `:'<p class="hint">尚無名單</p>';
+
+  const absent=all.filter(p=>!p.checkedIn);
+  const tally={};
+  absent.forEach(p=>{const w=p.why||'未註記';tally[w]=(tally[w]||0)+1;});
+  const keys=WHYS.concat('未註記').filter(k=>tally[k]);
+  $('#whyBox').innerHTML=absent.length
+    ? keys.map(k=>`<div class="whyrow"><s>${k}</s><b>${tally[k]}</b></div>`).join('')
+    : (n?'<p class="hint">全部都到了</p>':'<p class="hint">尚無名單</p>');
+
+  $$('#payBox [data-find]').forEach(e=>e.onclick=()=>findPerson(e.dataset.find));
 }
 
 function renderList(){
@@ -791,8 +1049,12 @@ function renderList(){
   box.innerHTML=rows.map(({p,st})=>{
     const c=bcolor(p.branch), meta=[];
     meta.push(p.branch||'未分校');
-    if(st==='seated')meta.push(`<span class="sc">${mainSeatCode(p.id)}</span>`);
+    if(st==='seated')meta.push(`<span class="sc" data-find="${p.id}">${mainSeatCode(p.id)}</span>`);
     if(st!=='none')meta.push(`${p.count||1} 位`);
+    if(st==='none')meta.push(`<select class="whysel${p.why?' set':''}" data-why="${p.id}">`
+      +`<option value="">未到原因…</option>`
+      +WHYS.map(w=>`<option value="${w}"${p.why===w?' selected':''}>${w}</option>`).join('')
+      +`</select>`);
     const pay=`<button class="pay${p.paid?' on':''}" data-act="pay" data-id="${p.id}" title="繳費狀態">$</button>`;
     let right;
     if(st==='none'){
@@ -835,6 +1097,16 @@ function wireList(){
     }
     commit();
   });
+  $$('#plist [data-find]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();findPerson(e.dataset.find);});
+  $$('#plist [data-why]').forEach(sel=>{
+    sel.onclick=e=>e.stopPropagation();
+    sel.onchange=e=>{
+      e.stopPropagation();
+      const p=P(sel.dataset.why);if(!p)return;
+      if(sel.value)p.why=sel.value;else delete p.why;
+      commit();
+    };
+  });
   $$('#plist .prow[draggable]').forEach(r=>{
     const seated=()=>!!seatsOf(r.dataset.id).length;
     r.ondragstart=e=>{e.dataTransfer.setData('text/plain',r.dataset.id);e.dataTransfer.effectAllowed='move';
@@ -863,7 +1135,7 @@ function renderTeachers(){
     const code=mainSeatCode(t.id);
     return `<div class="prow${picked===t.id?' picked':''}" data-tid="${t.id}" style="--c:${bcolor(t.branch)}">
       <div class="pinfo"><div class="pname"><i></i>${t.name}</div>
-      <div class="pmeta">${t.branch||'未分校'}　·　${code?'座位 <span class="sc">'+code+'</span>':'未入座'}</div></div>
+      <div class="pmeta">${t.branch||'未分校'}　·　${code?`座位 <span class="sc" data-find="${t.id}">${code}</span>`:'未入座'}</div></div>
       ${code?`<button class="act ghost" data-tact="off" data-id="${t.id}">離席</button>`:''}
       <button class="act ghost" data-tact="del" data-id="${t.id}">刪除</button></div>`;
   }).join('');
@@ -873,6 +1145,7 @@ function renderTeachers(){
     else{unseat(b.dataset.id);S.teachers=S.teachers.filter(x=>x.id!==b.dataset.id);}
     commit();
   });
+  $$('#tlist [data-find]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();findPerson(e.dataset.find);});
   $$('#tlist .prow').forEach(r=>r.onclick=()=>{
     const id=r.dataset.tid;
     if(picked===id){clearPick();hideBanner();}
@@ -1091,6 +1364,28 @@ $('#zIn').onclick=()=>zoomBy(1.2);
 $('#zOut').onclick=()=>zoomBy(1/1.2);
 $('#zFit').onclick=fit;
 
+/* 找人：把畫面移到他的座位上並閃一下，現場帶位最快 */
+function findPerson(id){
+  const ks=seatsOf(id);
+  if(!ks.length){toast(`${fullName(id)} 還沒入座`,true);return false;}
+  const k=ks.find(x=>S.assign[x].main)||ks[0];
+  const [tid,idx]=k.split(':');
+  const el=document.querySelector(`#world .seat[data-tid="${tid}"][data-idx="${idx}"]`);
+  if(!el)return false;
+  const tb=S.layout.tables.find(x=>x.id===tid);
+  const r=$('#stage').getBoundingClientRect();
+  view.z=Math.min(1.1,Math.max(view.z,.6));
+  view.x=r.width/2-(tb.x+(+idx+.5)*SEAT_W)*view.z;
+  view.y=r.height/2-(tb.y+44+SEAT_H/2)*view.z;
+  applyView();
+  $$('#world .seat.flash').forEach(s=>s.classList.remove('flash'));
+  void el.offsetWidth; el.classList.add('flash');
+  setTimeout(()=>el.classList.remove('flash'),2400);
+  if(window.innerWidth<=860)document.body.classList.remove('sheet');
+  toast(`${fullName(id)} 在 ${seatCode(k)}`);
+  return true;
+}
+
 /* ===================== 版面編輯 ===================== */
 function renderLayoutPanel(){
   $('#editToggle').textContent=editing?'完成編輯':'開啟編輯版面';
@@ -1236,15 +1531,57 @@ function goto(go){
 }
 $('#handle').onclick=()=>document.body.classList.toggle('sheet');
 $('#q').oninput=renderList;
+/* 搜尋框按 Enter：只剩一位已入座的人就直接跳到他的座位 */
+$('#q').onkeydown=e=>{
+  if(e.key!=='Enter')return;
+  const q=$('#q').value.trim().toLowerCase();
+  if(!q)return;
+  const hit=S.parents.filter(p=>seatsOf(p.id).length&&
+    (label(p)+' '+(p.student||'')+' '+(p.branch||'')).toLowerCase().includes(q));
+  if(hit.length===1)findPerson(hit[0].id);
+  else if(!hit.length)toast('找不到已入座的人',true);
+  else toast(`有 ${hit.length} 位符合，點名單上的座位代號就會跳過去`);
+};
+$('#goStat').onclick=()=>goto('stat');
 $$('#filters .chip').forEach(c=>c.onclick=()=>{
   $$('#filters .chip').forEach(x=>x.classList.remove('active'));
   c.classList.add('active');filter=c.dataset.f;renderList();
 });
 
+$('#btnUndo').onclick=undo;
+document.addEventListener('keydown',e=>{
+  if((e.metaKey||e.ctrlKey)&&e.key==='z'&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)){
+    e.preventDefault();undo();
+  }
+  if(e.key==='Escape'&&document.body.classList.contains('cast'))castOff();
+});
+
+/* ===================== 投影模式 ===================== */
+/* 給全場看的畫面：只留座位，對帳檢視一定關掉，繳費白點也藏起來 */
+function castOn(){
+  document.body.classList.add('cast');
+  if(document.body.classList.contains('audit'))$('#auditToggle').click();
+  clearPick();hideBanner();
+  const el=document.documentElement;
+  if(el.requestFullscreen)el.requestFullscreen().catch(()=>{});
+  setTimeout(fit,120);
+  toast('投影模式 — 按 Esc 或右上角離開');
+}
+function castOff(){
+  document.body.classList.remove('cast');
+  if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
+  setTimeout(fit,120);
+}
+$('#btnCast').onclick=castOn;
+$('#castExit').onclick=castOff;
+document.addEventListener('fullscreenchange',()=>{
+  if(!document.fullscreenElement&&document.body.classList.contains('cast'))castOff();
+});
+
 /* ===================== 匯出 ===================== */
 $('#btnPrint').onclick=()=>window.print();
 $('#btnCsv').onclick=()=>{
-  const rows=[['座位','身分','分校','顯示名稱','學生','人數','繳費','報到時間']];
+  const rows=[['座位','身分','分校','顯示名稱','學生','人數','繳費','報到時間','未到原因']];
   S.layout.tables.forEach(t=>{
     for(let i=0;i<t.seats;i++){
       const a=S.assign[key(t.id,i)];
@@ -1261,7 +1598,7 @@ $('#btnCsv').onclick=()=>{
       p.paid?'已繳':'未繳',p.checkinAt?new Date(p.checkinAt).toLocaleString('zh-TW'):'']));
   S.parents.filter(p=>!p.checkedIn).forEach(p=>
     rows.push(['（未報到）','家長',p.branch||'',label(p),p.student||'',p.count||1,
-      p.paid?'已繳':'未繳','']));
+      p.paid?'已繳':'未繳','',p.why||'']));
   const csv='\uFEFF'+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));

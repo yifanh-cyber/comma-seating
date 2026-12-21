@@ -168,6 +168,9 @@ body.audit .pay:not(.on){border-color:var(--red);color:var(--red)}
 /* 老師座位左上角標分校顏色 */
 .seat.teach .bdot{position:absolute;top:4px;left:4px;width:7px;height:7px;border-radius:50%;
   background:var(--c,#888)}
+/* 有老師認領照顧：左下角一個空心小圈（右下角留給未繳的實心白點，不會打架） */
+.seat .kdot{position:absolute;left:4px;bottom:4px;width:7px;height:7px;border-radius:50%;
+  border:1.5px solid rgba(255,255,255,.9);box-sizing:border-box}
 /* 未繳註記：低調的小圓點，不帶文字也不帶顏色 */
 .seat.unpaid::before{content:'';position:absolute;right:4px;bottom:4px;width:5px;height:5px;
   border-radius:50%;background:rgba(255,255,255,.6)}
@@ -179,6 +182,9 @@ body.audit .seat.unpaid::before{width:7px;height:7px;background:#fff}
 .legend span.lgAudit{display:none;color:var(--red);font-weight:700}
 body.audit .legend span.lgAudit{display:flex}
 .lgAudit i{box-shadow:inset 0 0 0 3px var(--red)}
+.legend i.lgCare{position:relative}
+.legend i.lgCare::after{content:'';position:absolute;left:1.5px;bottom:1.5px;width:5px;height:5px;
+  border-radius:50%;border:1.5px solid #fff;box-sizing:border-box}
 .seat.drop{border-color:var(--black);background:#FFE9EB;border-style:dashed;transform:scale(1.08)}
 body.picking .seat:not(.occ):not(.teach){border-color:var(--red);border-style:dashed;background:#FFF6F7}
 /* 走道邊座位：優先安排單人。只在空位時顯示，坐下後標記自動消失 */
@@ -252,6 +258,18 @@ body.moving .seat.swapok::after{content:'⇄';position:absolute;top:0;right:3px;
 .modal .body{padding:14px 20px 20px;display:flex;flex-direction:column;gap:12px}
 .modal label{font-size:12px;font-weight:700;display:block;margin-bottom:5px}
 .modal .row{display:flex;gap:8px;justify-content:flex-end;padding-top:4px}
+/* 老師的「要照顧的學生」勾選清單 */
+.kidslist{max-height:44vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.kidslist label{display:flex;align-items:center;gap:8px;margin:0;padding:8px 10px;font-size:13px;
+  font-weight:500;border-bottom:1px solid var(--soft);cursor:pointer}
+.kidslist label:last-child{border-bottom:0}
+.kidslist input{accent-color:var(--red);flex:none}
+.kidslist .kb{width:7px;height:7px;border-radius:50%;background:var(--c,#CCC);flex:none}
+.kidslist .kseat{margin-left:auto;font-size:11px;font-weight:700;color:#9A9A9A}
+.kidslist .none{padding:12px;font-size:12px;color:#9A9A9A}
+/* 老師列上的「顧誰」一覽 */
+.kline{font-size:11.5px;color:#6E6E6E;margin-top:3px;line-height:1.5}
+.kline b{font-weight:700;color:#444}
 
 /* ===== mobile ===== */
 .fab{display:none}
@@ -558,6 +576,21 @@ body.cast .legend{font-size:13px;padding:10px 14px}
       <div class="row">
         <button class="tbtn" id="syncCancel">取消</button>
         <button class="tbtn primary" id="syncSave">儲存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="mask" id="kidsMask">
+  <div class="modal">
+    <h3 id="kidsTitle">要照顧的學生</h3>
+    <div class="body">
+      <p class="hint" style="margin:0">勾選這位老師當天要特別照顧的學生。座位表上，被認領的那幾格左下角會多一個空心小圈。</p>
+      <input class="field" id="kidsQ" placeholder="搜尋學生姓名">
+      <div class="kidslist" id="kidsList"></div>
+      <div class="row">
+        <button class="tbtn" id="kidsNone">全部取消</button>
+        <button class="tbtn primary" id="kidsDone">完成</button>
       </div>
     </div>
   </div>
@@ -998,6 +1031,10 @@ function renderStage(){
       swapOK[p]=canSwap(picked,p);
     });
 
+  /* 哪幾位家長被老師認領了（先建一次表，不要每格重算） */
+  const care={};
+  S.teachers.forEach(t=>(t.kids||[]).forEach(p=>(care[p]=care[p]||[]).push(t.name)));
+
   L.tables.forEach(t=>{
     const el=document.createElement('div');
     el.className='table'+(selId===t.id?' sel':'');
@@ -1022,8 +1059,10 @@ function renderStage(){
           s.className='seat occ'+(a.main?'':' extra')+((o&&!o.paid)?' unpaid':'');
           s.style.setProperty('--c',bcolor(o&&o.branch));
           const txt=shortLabel(o);   /* 同行者直接重複同一個名字 */
-          s.innerHTML=`<span class="sn${lg(txt)}">${txt}</span>`;
-          s.title=`${label(o)}　${o&&o.branch||''}　${t.label}-${i+1}`;
+          const cr=care[a.pid];
+          s.innerHTML=(cr?'<span class="kdot"></span>':'')+`<span class="sn${lg(txt)}">${txt}</span>`;
+          s.title=`${label(o)}　${o&&o.branch||''}　${t.label}-${i+1}`
+            +(cr?`　·　${cr.join('、')} 老師照顧`:'');
         }
       }else{
         const so=isSolo(t,i);
@@ -1066,6 +1105,8 @@ function renderStats(){
     `<span><i style="background:${TEACH_C}"></i>老師</span>`+
     `<span><i style="background:#fff;border:1.5px solid #D2D2D2"></i>空位</span>`+
     `<span><i style="background:#FAFAFA;border:1.5px dashed #BDBDBD"></i>走道位·優先單人</span>`+
+    (S.teachers.some(t=>(t.kids||[]).length)
+      ?`<span><i class="lgCare" style="background:#9A9A9A"></i>左下小圈＝有老師照顧</span>`:'')+
     `<span class="lgAudit"><i style="background:#fff;border:1.5px solid #D2D2D2"></i>亮紅框＝未繳費</span>`;
 }
 
@@ -1240,14 +1281,23 @@ function wireList(){
 /* ===================== 老師 ===================== */
 /* 機動老師：只在互動環節蹲在旁邊帶，不佔座位，也不會被一鍵補位派出去 */
 const seatless=t=>!!(t&&t.float);
+/* 老師認領要照顧的學生（t.kids 存學生 id）。家長被刪掉時 id 會留在陣列裡，所以一律過濾 */
+const kidsOf=t=>((t&&t.kids)||[]).map(id=>P(id)).filter(Boolean);
 function renderTeachers(){
   const box=$('#tlist');
   if(!S.teachers.length){box.innerHTML='<p class="hint">尚未新增老師</p>';return;}
   const row=t=>{
-    const code=mainSeatCode(t.id), fl=seatless(t);
+    const code=mainSeatCode(t.id), fl=seatless(t), kids=kidsOf(t);
+    const kline=kids.length?`<div class="kline">顧 <b>${kids.length}</b> 位：`+kids.map(p=>{
+      const c=mainSeatCode(p.id);
+      return c?`${p.student} <span class="sc" data-find="${p.id}">${c}</span>`
+              :`${p.student} <span style="color:#A8A8A8">${p.checkedIn?'待入座':'未報到'}</span>`;
+    }).join(' · ')+'</div>':'';
     return `<div class="prow trow${picked===t.id?' picked':''}${fl?' flt':''}" data-tid="${t.id}" style="--c:${bcolor(t.branch)}">
       <div class="pinfo"><div class="pname"><i></i>${t.name}</div>
-      <div class="pmeta">${t.branch||'未分校'}　·　${fl?'機動，不佔位':(code?`座位 <span class="sc" data-find="${t.id}">${code}</span>`:'未入座')}</div></div>
+      <div class="pmeta">${t.branch||'未分校'}　·　${fl?'機動，不佔位':(code?`座位 <span class="sc" data-find="${t.id}">${code}</span>`:'未入座')}</div>${kline}</div>
+      <button class="act ghost" data-tact="kids" data-id="${t.id}"
+        title="指定這位老師當天要照顧的學生">顧誰</button>
       <button class="act ghost" data-tact="mode" data-id="${t.id}"
         title="${fl?'改成入座補位':'改成機動，不佔座位'}">改${fl?'入座':'機動'}</button>
       ${(!fl&&code)?`<button class="act ghost" data-tact="off" data-id="${t.id}">離席</button>`:''}
@@ -1260,6 +1310,7 @@ function renderTeachers(){
   $$('#tlist [data-tact]').forEach(b=>b.onclick=e=>{
     e.stopPropagation();
     const id=b.dataset.id, t=T(id);
+    if(b.dataset.tact==='kids')return openKids(id);
     if(b.dataset.tact==='mode'){
       if(!t)return;
       if(seatless(t))delete t.float;
@@ -1291,6 +1342,47 @@ $('#tAdd').onclick=()=>{
   $('#tName').value='';commit();
 };
 $('#tName').onkeydown=e=>{if(e.key==='Enter')$('#tAdd').click();};
+
+/* ---- 指定老師要照顧的學生 ---- */
+let kidsFor=null;
+function openKids(id){
+  const t=T(id); if(!t)return;
+  if(!S.parents.length)return toast('請先建立家長名單',true);
+  kidsFor=id;
+  $('#kidsTitle').textContent=`${t.name} 老師要照顧的學生`;
+  $('#kidsQ').value='';
+  renderKids();
+  $('#kidsMask').classList.add('show');
+}
+function renderKids(){
+  const t=T(kidsFor); if(!t)return;
+  const q=$('#kidsQ').value.trim(), on=new Set(t.kids||[]);
+  const list=S.parents.filter(p=>!q||p.student.includes(q));
+  $('#kidsList').innerHTML=list.length?list.map(p=>{
+    const c=mainSeatCode(p.id);
+    return `<label style="--c:${bcolor(p.branch)}"><input type="checkbox" data-kid="${p.id}"${on.has(p.id)?' checked':''}>
+      <span class="kb"></span>${p.student}
+      <span class="kseat">${c||(p.checkedIn?'待入座':'未報到')}</span></label>`;
+  }).join(''):'<div class="none">找不到符合的學生</div>';
+  $$('#kidsList [data-kid]').forEach(c=>c.onchange=()=>{
+    const tt=T(kidsFor); if(!tt)return;
+    const k=new Set(tt.kids||[]);
+    c.checked?k.add(c.dataset.kid):k.delete(c.dataset.kid);
+    if(k.size)tt.kids=[...k]; else delete tt.kids;
+    commit();                       // render() 會重畫座位表上的小圈，但不會動到這個視窗
+  });
+}
+$('#kidsQ').oninput=renderKids;
+$('#kidsNone').onclick=()=>{
+  const t=T(kidsFor); if(!t)return;
+  delete t.kids; commit(); renderKids();
+};
+$('#kidsDone').onclick=()=>{
+  const t=T(kidsFor), n=kidsOf(t).length;
+  $('#kidsMask').classList.remove('show'); kidsFor=null;
+  if(t)toast(n?`${t.name} 老師顧 ${n} 位學生`:`${t.name} 老師目前沒有指定學生`);
+};
+$('#kidsMask').onclick=e=>{if(e.target===$('#kidsMask'))$('#kidsDone').click();};
 
 function autoFillTeachers(){
   const pool=S.teachers.filter(t=>!seatless(t)&&!seatsOf(t.id).length);
@@ -1334,6 +1426,11 @@ $('#demoLoad').onclick=()=>{
   const list=S.parents.filter(p=>p.demo);
   list.slice(0,-3).forEach(p=>{const s=suggest(p.id);if(s)place(p.id,s.tb.id,s.i);});
   list.slice(-3).forEach(p=>{p.checkedIn=true;p.checkinAt=Date.now();});  // 留 3 位讓你試入座
+  /* 每位老師認領同分校的前兩位學生，讓「顧誰」一眼看得到效果 */
+  S.teachers.filter(t=>t.demo).forEach(t=>{
+    const k=list.filter(p=>p.branch===t.branch).slice(0,2).map(p=>p.id);
+    if(k.length)t.kids=k;
+  });
   autoFillTeachers();
   commit();fit();
   toast('已載入示範資料，最後 3 位留在「待入座」讓你試試');

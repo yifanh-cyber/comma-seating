@@ -47,6 +47,9 @@ button{cursor:pointer;border:none;background:none}
   font-size:12.5px;font-weight:500;white-space:nowrap;transition:.15s}
 .tbtn:hover{border-color:#BDBDBD;background:var(--soft)}
 .tbtn.primary{background:var(--black);color:#fff;border-color:var(--black)}
+/* 危險操作的確認鈕。預設焦點在「取消」，所以這顆只要紅得明顯就好，不要搶 focus ring */
+.tbtn.danger{background:var(--red);color:#fff;border-color:var(--red);font-weight:700}
+.tbtn.danger:hover{background:#C92C39;border-color:#C92C39}
 .sdot{width:7px;height:7px;border-radius:50%;background:#C9C9C9;display:inline-block;margin-right:6px;vertical-align:1px}
 .sdot.on{background:var(--ok);box-shadow:0 0 0 3px rgba(42,157,143,.16)}
 .sdot.err{background:var(--red)}
@@ -146,6 +149,17 @@ body.audit .pay:not(.on){border-color:var(--red);color:var(--red)}
 .wbtn:hover{border-color:#BDBDBD}
 .wbtn.dark{background:var(--black);color:#fff;border-color:var(--black);font-weight:700}
 .wbtn.danger{color:var(--red);border-color:#F3C9CD}
+/* 提醒條：平常不佔位置，該出現時才 .show。整條可以點，點了跳到要設定的欄位 */
+.warnbar{display:none;width:100%;text-align:left;background:#FFF8E8;border:1px solid #F0DCA8;
+  color:#8A6B1F;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:700;
+  line-height:1.65;margin-bottom:11px;cursor:pointer;transition:.15s}
+.warnbar.show{display:block}
+.warnbar:hover{background:#FBEBC8;border-color:#E3C87F}
+.warnbar u{text-decoration:none;border-bottom:1px solid currentColor;padding-bottom:1px}
+/* 被提醒條帶過來時閃一下，不然在一長串設定裡找不到是哪一格 */
+@keyframes fieldFlash{0%,100%{box-shadow:none}
+  30%{box-shadow:0 0 0 3px rgba(230,57,70,.28)}}
+.field.flash{animation:fieldFlash 1.1s ease-out 2;border-color:var(--red)}
 
 /* ===== stage ===== */
 .stage{flex:1;position:relative;overflow:hidden;background:var(--bg);touch-action:none}
@@ -453,6 +467,9 @@ body.cast .legend{font-size:13px;padding:10px 14px}
     <!-- ========== 報到 ========== -->
     <div class="panel active" id="p-checkin">
       <div class="searchwrap">
+        <!-- 沒設定活動開始時間就不會算遲到，但這件事只在統計分頁看得到，
+             報到台整天盯的是這一頁，所以提醒要放在這裡才來得及 -->
+        <button class="warnbar" data-warn="start">⚠ 尚未設定<u>活動開始時間</u>，遲到統計不會計算</button>
         <div class="qrow">
           <input class="field" id="q" placeholder="搜尋家長 / 學生…">
           <button class="wbtn dark qwalk" id="walkOpen" title="名單上沒有的家長，現場直接加">＋ 臨時加人</button>
@@ -513,8 +530,10 @@ body.cast .legend{font-size:13px;padding:10px 14px}
           <h4>重設</h4>
           <div style="display:flex;flex-direction:column;gap:7px">
             <button class="wbtn danger" id="resetSeats">清空所有入座（保留報到）</button>
-            <button class="wbtn danger" id="resetCheckin">清空報到紀錄</button>
-            <button class="wbtn danger" id="resetAll">清空名單與所有紀錄</button>
+            <button class="wbtn danger" id="resetCheckin">重設報到狀態</button>
+            <button class="wbtn danger" id="resetPaid">重設繳費狀態</button>
+            <button class="wbtn danger" id="resetAll">清空全部家長</button>
+            <button class="wbtn danger" id="resetRoom">清空這間教室的所有資料</button>
           </div>
         </div>
       </div>
@@ -528,6 +547,7 @@ body.cast .legend{font-size:13px;padding:10px 14px}
           <p class="hint" style="margin-bottom:10px">三人桌若只坐了 1～2 位家長，剩下的空位由老師補上。點老師名字再點座位即可，或直接一鍵補滿。只在互動環節蹲旁邊帶的老師設成「機動」，就不會被派去佔位。</p>
           <button class="wbtn dark" id="autoFill">一鍵補滿所有畸零空位</button>
           <button class="wbtn danger" id="clearTeach" style="margin-top:7px">清空所有老師座位</button>
+          <button class="wbtn danger" id="clearTeachAll" style="margin-top:7px">清空全部老師</button>
         </div>
 
         <div class="box">
@@ -546,6 +566,7 @@ body.cast .legend{font-size:13px;padding:10px 14px}
     <!-- ========== 統計 ========== -->
     <div class="panel" id="p-stat">
       <div class="pad">
+        <button class="warnbar" data-warn="start">⚠ 尚未設定<u>活動開始時間</u>，遲到統計不會計算</button>
         <div class="box">
           <h4>今天的數字</h4>
           <div class="kpis" id="kpis"></div>
@@ -633,6 +654,9 @@ body.cast .legend{font-size:13px;padding:10px 14px}
       <p class="hint">貼上 Google Apps Script 的 Web App 網址（/exec 結尾），所有人填同一組就會即時同步、大家都看得到。留空＝單機模式。</p>
       <div><label>同步網址</label><input class="field" id="syncUrl" placeholder="https://script.google.com/macros/s/.../exec"></div>
       <div><label>場次代號</label><input class="field" id="syncRoom" placeholder="例如 20261227-親師會"></div>
+      <!-- 把網址＋場次打包成一條連結，別台點開就自動設定好，不用再手動貼兩格 -->
+      <button class="wbtn" id="copyLink">複製共用連結（丟群組給其他人）</button>
+      <p class="hint" style="margin:0">對方點開連結就自動帶入上面這組設定，直接看到同一份即時資料。</p>
       <div class="row">
         <button class="tbtn" id="syncCancel">取消</button>
         <button class="tbtn primary" id="syncSave">儲存</button>
@@ -666,11 +690,27 @@ body.cast .legend{font-size:13px;padding:10px 14px}
   </div>
 </div>
 
+<!-- 危險操作的二次確認。所有會刪東西的按鈕都走這個，不要再用原生 confirm()：
+     原生視窗的預設焦點在「確定」，手機上一個 Enter 就把名單清光了。
+     這裡的預設焦點固定放「取消」，確定鈕是紅的、而且字要寫清楚是要做什麼 -->
+<div class="mask" id="askMask">
+  <div class="modal" style="max-width:384px">
+    <h3 id="askTitle">確認</h3>
+    <div class="body">
+      <p id="askMsg" style="margin:0;font-size:13px;line-height:1.8"></p>
+      <div class="row">
+        <button class="tbtn" id="askNo">取消</button>
+        <button class="tbtn danger" id="askYes">確定</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="mask" id="copyMask">
   <div class="modal">
-    <h3>複製未到追蹤清單</h3>
+    <h3 id="copyTitle">複製未到追蹤清單</h3>
     <div class="body">
-      <p class="hint" style="margin:0">瀏覽器擋住了自動複製。請在下面的文字框<b>長按／全選</b>後自行複製，再貼到 LINE。</p>
+      <p class="hint" style="margin:0">瀏覽器擋住了自動複製。請在下面的文字框<b>長按／全選</b>後自行複製。</p>
       <textarea class="field" id="copyText" style="height:38vh;font-size:12.5px;line-height:1.7" readonly></textarea>
       <div class="row"><button class="tbtn primary" id="copyClose">關閉</button></div>
     </div>
@@ -759,16 +799,61 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 let toastT;
-function toast(m,err){const e=$('#toast');e.textContent=m;e.className='show'+(err?' err':'');
-  clearTimeout(toastT);toastT=setTimeout(()=>e.className='',2200);}
+function toast(m,err,ms){const e=$('#toast');e.textContent=m;e.className='show'+(err?' err':'');
+  clearTimeout(toastT);toastT=setTimeout(()=>e.className='',ms||2200);}
 function banner(m){$('#bannerTxt').textContent=m;$('#banner').classList.add('show');}
 function hideBanner(){$('#banner').classList.remove('show');}
 $('#bannerX').onclick=()=>{hideBanner();clearPick();render();};
-$('#bannerOff').onclick=()=>{
+$('#bannerOff').onclick=async()=>{
   const id=picked;if(!id)return;
-  if(!confirm(`${fullName(id)} 要離席嗎？`))return;
+  if(!await ask(`${fullName(id)} 要離席嗎？`,'確定離席','離席'))return;
   unseat(id);hideBanner();clearPick();commit();
 };
+
+/* ---- 二次確認 ----
+   會刪資料的按鈕一律用這個，不要用原生 confirm()：原生視窗的預設焦點在「確定」，
+   報到台在平板上手忙腳亂時一個 Enter 就把整份名單清光了，而且清掉會同步到所有裝置。
+   這裡預設焦點固定在「取消」，確定鈕是紅的，文案要直接寫出會消失什麼。
+   回傳 Promise<boolean>，呼叫端寫 if(!await ask(...))return; */
+let askResolve=null;
+function ask(msg,okText,title){
+  return new Promise(res=>{
+    askDone(false);              // 保險：上一個還開著就先當成取消
+    askResolve=res;
+    $('#askTitle').textContent=title||'請確認';
+    $('#askMsg').textContent=msg;
+    $('#askYes').textContent=okText||'確定';
+    $('#askMask').classList.add('show');
+    /* 預設焦點放「取消」—— 直接按 Enter 或空白鍵不會誤觸 */
+    setTimeout(()=>$('#askNo').focus(),40);
+  });
+}
+function askDone(v){
+  if(!askResolve)return;
+  const r=askResolve;askResolve=null;
+  $('#askMask').classList.remove('show');
+  r(v);
+}
+$('#askNo').onclick=()=>askDone(false);
+$('#askYes').onclick=()=>askDone(true);
+$('#askMask').onclick=e=>{if(e.target.id==='askMask')askDone(false);};
+
+/* ---- 複製到剪貼簿 ----
+   非 https、舊瀏覽器、iOS 某些情況下沒有 clipboard API 或會被擋，
+   這時不能只丟一句失敗就算了，要把文字攤在文字框讓人自己長按全選。 */
+async function copyOut(txt,okMsg,title){
+  try{
+    if(!navigator.clipboard)throw new Error('no clipboard');
+    await navigator.clipboard.writeText(txt);
+    toast(okMsg,false,2000);
+  }catch(e){
+    toast('複製失敗，請長按選取文字手動複製',true,2000);
+    $('#copyTitle').textContent=title||'手動複製';
+    $('#copyText').value=txt;
+    $('#copyMask').classList.add('show');
+    setTimeout(()=>{$('#copyText').focus();$('#copyText').select();},60);
+  }
+}
 
 const seatsOf=id=>Object.keys(S.assign).filter(k=>S.assign[k].pid===id);
 const statusOf=p=>!p.checkedIn?'none':(seatsOf(p.id).length?'seated':'waiting');
@@ -1103,7 +1188,13 @@ const suggestTxt=id=>{const s=suggest(id);return s?`　建議 ${s.tb.label}-${s.
 
 /* ===================== 渲染 ===================== */
 function render(){renderStage();renderList();renderStats();renderTeachers();renderLayoutPanel();renderBranchUI();renderStat();
+  renderWarn();
   $('#btnUndo').hidden=!undoStack.length;}
+/* 沒設活動開始時間就不會算遲到。這件事只在統計分頁看得到，但報到台整天盯的是報到分頁，
+   所以兩邊都放一條提醒；設定好之後自動消失 */
+function renderWarn(){
+  $$('.warnbar[data-warn="start"]').forEach(b=>b.classList.toggle('show',!S.startAt));
+}
 
 function renderStage(){
   const w=$('#world'), L=S.layout;
@@ -1631,9 +1722,10 @@ $('#demoLoad').onclick=()=>{
   commit();fit();
   toast('已載入示範資料，最後 3 位留在「待入座」讓你試試');
 };
-$('#demoClear').onclick=()=>{
+$('#demoClear').onclick=async()=>{
   if(!hasDemo())return toast('目前沒有示範資料');
-  if(!confirm('只刪掉示範的家長與老師，你自己輸入的不會動。確定？'))return;
+  if(!await ask('只會刪掉示範的家長與老師，你自己輸入的不會動。確定要清除示範資料嗎？',
+    '確定清除','清除示範資料'))return;
   S.parents.filter(p=>p.demo).forEach(p=>unseat(p.id));
   S.teachers.filter(t=>t.demo).forEach(t=>unseat(t.id));
   S.parents=S.parents.filter(p=>!p.demo);
@@ -1649,9 +1741,16 @@ $('#autoFill').onclick=()=>{
   const short=gap?`，還差 ${gap} 位老師`:'';
   toast(n?`已安排 ${n} 位老師補位`+(short||(left?'':'（老師已用完）')):(gap?`老師不夠，還有 ${gap} 個畸零空位沒補`:'沒有需要補的空位'),!!gap);
 };
-$('#clearTeach').onclick=()=>{
+$('#clearTeach').onclick=async()=>{
+  if(!await ask('你確定要清空所有老師座位嗎？老師名單會保留，只是都離席。',
+    '確定清空','清空所有老師座位'))return;
   Object.keys(S.assign).forEach(k=>{if(S.assign[k].t)delete S.assign[k];});
   commit();toast('已清空老師座位');
+};
+$('#clearTeachAll').onclick=async()=>{
+  if(!await ask('你確定要清空全部老師嗎？無法復原。','確定清空','清空全部老師'))return;
+  S.teachers.forEach(t=>unseat(t.id));
+  S.teachers=[];commit();toast('已清空全部老師');
 };
 
 /* ===================== 座位互動 ===================== */
@@ -1853,8 +1952,9 @@ function renderLayoutPanel(){
       commit();
     });}
 }
-$('#soloReset').onclick=()=>{
-  if(!confirm('把全部桌子的走道位改回預設（每排最左組第 1 位、第 2 組最後一位，左右對稱）？'))return;
+$('#soloReset').onclick=async()=>{
+  if(!await ask('把全部桌子的走道位改回預設（每排最左組第 1 位、第 2 組最後一位，左右對稱）？',
+    '確定還原','還原預設走道位'))return;
   const rows={};
   S.layout.tables.forEach(t=>(rows[t.y]=rows[t.y]||[]).push(t));
   Object.values(rows).forEach(r=>r.sort((a,b)=>a.x-b.x)
@@ -1869,9 +1969,11 @@ $('#seatPlus').onclick=()=>{const t=S.layout.tables.find(x=>x.id===selId);if(t&&
 $('#seatMinus').onclick=()=>{const t=S.layout.tables.find(x=>x.id===selId);
   if(t&&t.seats>1){delete S.assign[key(t.id,t.seats-1)];t.seats--;
     t.solo=(t.solo||[]).filter(i=>i<t.seats);commit();}};
-$('#selDel').onclick=()=>{
+$('#selDel').onclick=async()=>{
   const t=S.layout.tables.find(x=>x.id===selId);
-  if(!t||!confirm(`刪除 ${t.label}？`))return;
+  if(!t)return;
+  if(!await ask(`你確定要刪除 ${t.label} 這張桌子嗎？坐在上面的人會被移開。`,
+    '確定刪除','刪除桌子'))return;
   for(let i=0;i<t.seats;i++)delete S.assign[key(t.id,i)];
   S.layout.tables=S.layout.tables.filter(x=>x.id!==t.id);selId=null;commit();
 };
@@ -1890,8 +1992,9 @@ $('#addRow').onclick=()=>{
 };
 $('#roomW').onchange=e=>{S.layout.room.w=Math.max(400,+e.target.value||1346);commit();};
 $('#roomH').onchange=e=>{S.layout.room.h=Math.max(400,+e.target.value||1001);commit();};
-$('#resetLayout').onclick=()=>{
-  if(!confirm('還原成預設 6 排 × 4 組 × 3 位？所有入座紀錄會清空。'))return;
+$('#resetLayout').onclick=async()=>{
+  if(!await ask('你確定要還原成預設 6 排 × 4 組 × 3 位嗎？所有入座紀錄會清空。',
+    '確定還原','還原預設版面'))return;
   S.layout=defaultLayout();S.assign={};selId=null;commit();fit();
 };
 
@@ -1938,10 +2041,11 @@ $('#bulkAdd').onclick=()=>{
   if(!l.length)return toast('沒有讀到資料',true);
   addParents(l,false);$('#bulk').value='';
 };
-$('#bulkReplace').onclick=()=>{
+$('#bulkReplace').onclick=async()=>{
   const l=parseBulk($('#bulk').value,$('#bulkBranch').value);
   if(!l.length)return toast('沒有讀到資料',true);
-  if(!confirm('取代整份名單？現有報到與入座紀錄都會清空。'))return;
+  if(!await ask(`你確定要取代整份名單嗎？現有名單會被新名單（${l.length} 位）換掉，`
+    +'報到與入座紀錄也會一起清空。','確定取代','取代整份名單'))return;
   addParents(l,true);$('#bulk').value='';
 };
 $('#walkAdd').onclick=()=>{
@@ -1981,12 +2085,14 @@ $('#wkMinus').onclick=()=>{wkCount=Math.max(1,wkCount-1);wkSync();};
 $('#wkPlus').onclick=()=>{wkCount=Math.min(6,wkCount+1);wkSync();};
 $('#wkPaid').onclick=()=>{wkPaid=!wkPaid;wkSync();};
 $('#wkStu').onkeydown=e=>{if(e.key==='Enter')$('#wkAdd').click();};
-$('#wkAdd').onclick=()=>{
+$('#wkAdd').onclick=async()=>{
   const s=$('#wkStu').value.trim();
   if(!s)return toast('請輸入學生姓名',true);
   const dup=S.parents.filter(p=>(p.student||'')===s);
-  if(dup.length&&!confirm(
-    `名單上已有「${s}」（${dup.map(p=>p.branch||'未分校').join('、')}），確定還要再新增一位？`))return;
+  /* 這個不是危險操作，確定鈕用一般樣式就好，但共用同一個視窗免得兩套樣式 */
+  if(dup.length&&!await ask(
+    `名單上已有「${s}」（${dup.map(p=>p.branch||'未分校').join('、')}），確定還要再新增一位？`,
+    '仍要新增','有同名的家長'))return;
   const p={id:uid(),student:s,branch:$('#wkBranch').value,count:wkCount,paid:wkPaid,
     walkin:true,checkedIn:true,checkinAt:Date.now()};
   S.parents.push(p);
@@ -2030,29 +2136,44 @@ function absentText(){
   L.push('',`共未到 ${abs.length} 組，請各分校老師協助關心 🙏`);
   return L.join('\n');
 }
-$('#copyAbsent').onclick=async()=>{
+$('#copyAbsent').onclick=()=>{
   const n=S.parents.filter(p=>!p.checkedIn).length;
   if(!n)return toast(S.parents.length?'全部都到了，沒有要追蹤的':'尚無名單',true);
-  const txt=absentText();
-  /* 非 https／舊瀏覽器沒有 clipboard API，就改跳文字框讓人自己全選複製 */
-  try{
-    if(!navigator.clipboard)throw new Error('no clipboard');
-    await navigator.clipboard.writeText(txt);
-    toast(`已複製（${n} 組）`);
-  }catch(e){
-    $('#copyText').value=txt;
-    $('#copyMask').classList.add('show');
-    setTimeout(()=>{$('#copyText').focus();$('#copyText').select();},60);
-  }
+  copyOut(absentText(),'已複製未到追蹤清單，可直接貼到 LINE','複製未到追蹤清單');
 };
 $('#copyClose').onclick=()=>$('#copyMask').classList.remove('show');
 $('#copyMask').onclick=e=>{if(e.target.id==='copyMask')$('#copyMask').classList.remove('show');};
 
-$('#resetSeats').onclick=()=>{if(confirm('清空所有入座？')){S.assign={};commit();}};
-$('#resetCheckin').onclick=()=>{if(confirm('清空報到紀錄？')){S.assign={};
-  S.parents.forEach(p=>{p.checkedIn=false;p.checkinAt=null;});commit();}};
-$('#resetAll').onclick=()=>{if(confirm('清空名單與所有紀錄？無法復原。')){
-  S.parents=[];S.assign={};commit();}};
+/* ---- 重設／清空：全部走 ask()，確認後才動手。
+       這些操作都會同步出去，別台的畫面也會跟著清空，所以文案要寫清楚會少什麼 ---- */
+$('#resetSeats').onclick=async()=>{
+  if(!await ask('你確定要清空所有入座嗎？報到紀錄會保留，但每個人都要重新安排座位。',
+    '確定清空','清空所有入座'))return;
+  S.assign={};commit();toast('已清空所有入座');
+};
+$('#resetCheckin').onclick=async()=>{
+  if(!await ask('你確定要重設報到狀態嗎？所有人會變回未報到、座位清空。',
+    '確定重設','重設報到狀態'))return;
+  S.assign={};S.parents.forEach(p=>{p.checkedIn=false;p.checkinAt=null;});
+  commit();toast('已重設報到狀態');
+};
+$('#resetPaid').onclick=async()=>{
+  if(!await ask('你確定要重設繳費狀態嗎？所有人會變回未繳。',
+    '確定重設','重設繳費狀態'))return;
+  S.parents.forEach(p=>{p.paid=false;});commit();toast('已重設繳費狀態');
+};
+$('#resetAll').onclick=async()=>{
+  if(!await ask('你確定要清空全部家長嗎？名單、報到與座位都會消失，無法復原。',
+    '確定清空','清空全部家長'))return;
+  S.parents.forEach(p=>unseat(p.id));
+  S.parents=[];commit();toast('已清空全部家長');
+};
+$('#resetRoom').onclick=async()=>{
+  if(!await ask('你確定要清空這間教室的所有資料嗎？家長、老師、座位、版面全部消失，無法復原。',
+    '確定清空','清空這間教室的所有資料'))return;
+  S.parents=[];S.teachers=[];S.assign={};S.layout=defaultLayout();
+  selId=null;clearPick();hideBanner();commit();fit();toast('已清空這間教室的所有資料');
+};
 
 /* ===================== 介面 ===================== */
 $$('.tab').forEach(t=>t.onclick=()=>{
@@ -2087,6 +2208,17 @@ $('#q').onkeydown=e=>{
   else toast(`有 ${hit.length} 位符合，點名單上的座位代號就會跳過去`);
 };
 $('#goStat').onclick=()=>goto('stat');
+/* 提醒條整條可以點：跳到統計分頁、捲到欄位、focus 並閃一下，不然在一堆設定裡找不到 */
+$$('.warnbar[data-warn="start"]').forEach(b=>b.onclick=()=>{
+  goto('stat');
+  setTimeout(()=>{
+    const i=$('#startAt');
+    i.scrollIntoView({block:'center',behavior:'smooth'});
+    i.focus();
+    i.classList.remove('flash');void i.offsetWidth;i.classList.add('flash');
+    setTimeout(()=>i.classList.remove('flash'),2400);
+  },80);
+});
 $$('#filters .chip').forEach(c=>c.onclick=()=>{
   $$('#filters .chip').forEach(x=>x.classList.remove('active'));
   c.classList.add('active');filter=c.dataset.f;renderList();
@@ -2094,6 +2226,11 @@ $$('#filters .chip').forEach(c=>c.onclick=()=>{
 
 $('#btnUndo').onclick=undo;
 document.addEventListener('keydown',e=>{
+  /* 確認視窗開著的時候它最大：Esc 等於取消，而且不要讓 ⌘Z 之類的鍵穿過去 */
+  if(askResolve){
+    if(e.key==='Escape'){e.preventDefault();askDone(false);}
+    return;
+  }
   if((e.metaKey||e.ctrlKey)&&e.key==='z'&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)){
     e.preventDefault();undo();
   }
@@ -2164,6 +2301,15 @@ $('#syncSave').onclick=()=>{
   toast(cfg.url?'已啟用共用同步':'已切回單機模式');
 };
 $('#syncMask').onclick=e=>{if(e.target.id==='syncMask')$('#syncMask').classList.remove('show');};
+/* 複製共用連結：用視窗裡「現在打的」那兩格，不是已存檔的 cfg，
+   這樣還沒按儲存就可以先把連結丟出去 */
+$('#copyLink').onclick=()=>{
+  const u=$('#syncUrl').value.trim(), r=$('#syncRoom').value.trim()||'default';
+  if(!u)return toast('請先填同步網址',true);
+  const link=location.origin+location.pathname
+    +'?url='+encodeURIComponent(u)+'&room='+encodeURIComponent(r);
+  copyOut(link,'已複製共用連結，可直接貼到 LINE','複製共用連結');
+};
 
 /* ===================== 啟動 ===================== */
 load();

@@ -156,6 +156,18 @@ body.audit .seat.unpaid{box-shadow:inset 0 0 0 3px #111}
 body.audit .seat.unpaid::before{width:7px;height:7px;background:#fff}
 .seat.drop{border-color:var(--black);background:#FFE9EB;border-style:dashed;transform:scale(1.08)}
 body.picking .seat:not(.occ):not(.teach){border-color:var(--red);border-style:dashed;background:#FFF6F7}
+/* 走道邊座位：優先安排單人。只在空位時顯示，坐下後標記自動消失 */
+.seat.solo{border-style:dashed;border-color:#BDBDBD;background:#FAFAFA}
+.seat.solo::after{content:'單';position:absolute;top:1px;right:3px;font-size:9px;
+  font-weight:700;color:#B4B4B4}
+/* 挑了「1 位」的人 → 走道位亮起來，就往那邊放 */
+body.picking.pick1 .seat.solo{border-style:solid;border-color:var(--red);background:#FFE4E7;
+  box-shadow:0 0 0 2px rgba(230,57,70,.2)}
+body.picking.pick1 .seat.solo::after{color:var(--red)}
+/* 挑了「2 位以上」→ 走道位淡掉，提醒先讓給單人，但還是點得下去 */
+body.picking.pickN .seat.solo{opacity:.5}
+body.editing .table.sel .seat.solo{border-color:var(--red);background:#FFF0F2}
+body.editing .table.sel .seat{cursor:pointer}
 body.editing .seat{cursor:default}
 body.editing .table{cursor:move}
 .table.sel .desk{border-color:var(--red);background:#FFE4E7}
@@ -377,6 +389,8 @@ body.editing .table{cursor:move}
           <div class="stepper" style="width:fit-content;margin-bottom:10px">
             <button id="seatMinus">−</button><span id="seatCount">3</span><button id="seatPlus">＋</button>
           </div>
+          <label>走道位（優先給單人）</label>
+          <p class="hint" style="margin:2px 0 10px">再點一次這張桌子上的座位就能切換。目前：<b id="selSolo">—</b></p>
           <button class="wbtn danger" id="selDel">刪除這張桌子</button>
         </div>
         <div class="box">
@@ -434,13 +448,27 @@ const TEACH_C='#111111';
 const bcolor = k => (BRANCHES.find(b=>b.k===k)||{}).c || '#9A9A9A';
 
 /* ===================== 狀態 ===================== */
+/* 走道邊的那一格：第 1、3 排靠左，第 2、4 排靠右（對應現場四條走道） */
+const soloOf=(c,seats)=>[c%2===0?0:Math.max(0,seats-1)];
 function defaultLayout(){
   const tables=[];
   for(let r=0;r<DEFAULT_ROWS;r++)
     for(let c=0;c<COL_X.length;c++)
-      tables.push({id:'t'+r+'_'+c,label:ROW_LETTER[r]+(c+1),x:COL_X[c],y:ROW_Y0+r*ROW_PITCH,seats:3});
+      tables.push({id:'t'+r+'_'+c,label:ROW_LETTER[r]+(c+1),x:COL_X[c],y:ROW_Y0+r*ROW_PITCH,
+        seats:3,solo:soloOf(c,3)});
   return {room:{w:1346,h:1001},tables};
 }
+/* 舊的存檔沒有 solo 欄位，依每排由左到右的順序補上 */
+function migrate(L){
+  if(!L||!L.tables)return L;
+  if(!L.tables.some(t=>!Array.isArray(t.solo)))return L;
+  const rows={};
+  L.tables.forEach(t=>(rows[t.y]=rows[t.y]||[]).push(t));
+  Object.values(rows).forEach(r=>r.sort((a,b)=>a.x-b.x)
+    .forEach((t,i)=>{if(!Array.isArray(t.solo))t.solo=soloOf(i,t.seats);}));
+  return L;
+}
+const isSolo=(tb,i)=>(tb.solo||[]).includes(i);
 let S={ rev:0, layout:defaultLayout(), parents:[], teachers:[], assign:{} };
 let cfg={url:'',room:'default'};
 let view={z:.55,x:0,y:0};
@@ -471,14 +499,21 @@ function seatCode(k){const[t,i]=k.split(':');const o=S.layout.tables.find(x=>x.i
   return (o?o.label:'?')+'-'+(+i+1);}
 function mainSeatCode(id){const ks=seatsOf(id);const m=ks.find(k=>S.assign[k].main)||ks[0];
   return m?seatCode(m):'';}
-function clearPick(){picked=null;document.body.classList.remove('picking');}
+function clearPick(){picked=null;document.body.classList.remove('picking','pick1','pickN');}
+function setPick(id){
+  const o=who(id), n=T(id)?1:Math.max(1,(o&&o.count)||1);
+  picked=id;
+  document.body.classList.add('picking');
+  document.body.classList.toggle('pick1',n===1);
+  document.body.classList.toggle('pickN',n>1);
+}
 
 /* ===================== 儲存 / 同步 ===================== */
 function save(){localStorage.setItem(LS,JSON.stringify(S));localStorage.setItem(LS+'-cfg',JSON.stringify(cfg));}
 function load(){
   try{const c=JSON.parse(localStorage.getItem(LS+'-cfg'));if(c)cfg=c;}catch(e){}
   try{const d=JSON.parse(localStorage.getItem(LS));
-    if(d&&d.layout){S=Object.assign({teachers:[]},d);}}catch(e){}
+    if(d&&d.layout){S=Object.assign({teachers:[]},d);migrate(S.layout);}}catch(e){}
 }
 function commit(){S.rev=(S.rev||0)+1;save();render();push();}
 
@@ -490,7 +525,7 @@ async function pull(){
   try{
     const r=await fetch(endpoint()+'&t='+Date.now());
     const d=await r.json();
-    if(d&&d.ok&&d.data&&(d.data.rev||0)>(S.rev||0)){S=Object.assign({teachers:[]},d.data);save();render();}
+    if(d&&d.ok&&d.data&&(d.data.rev||0)>(S.rev||0)){S=Object.assign({teachers:[]},d.data);migrate(S.layout);save();render();}
     syncUI('on','同步中');
   }catch(e){syncUI('err','連線失敗');}
 }
@@ -532,8 +567,27 @@ function place(id,tid,idx){
   if(!run){bak.forEach(([k,v])=>S.assign[k]=v);toast(`這張桌子沒有 ${n} 個連續空位`,true);return false;}
   run.forEach((i,j)=>S.assign[key(tid,i)]={pid:id,main:j===0,t:isT});
   if(!isT&&!o.checkedIn){o.checkedIn=true;o.checkinAt=Date.now();}
+  /* 走道位原則上留給單人，多人佔用只提醒不擋 */
+  if(!isT&&n>1&&run.some(i=>isSolo(tb,i)))toast(`已入座。${tb.label} 用到了走道的單人位`);
   return true;
 }
+/* 建議位：單人優先推走道位，多人推「剛好塞得下」的桌子 */
+function suggest(id){
+  const o=who(id);if(!o)return null;
+  const n=T(id)?1:Math.max(1,o.count||1);
+  let best=null;
+  for(const tb of S.layout.tables)
+    for(let i=0;i<tb.seats;i++){
+      const run=findRun(tb,i,n);
+      if(!run||run[0]!==i)continue;
+      const solo=run.some(j=>isSolo(tb,j));
+      /* 單人要走道位，多人要避開走道位；三人桌坐滿三人時避不掉，退回 best */
+      if((n===1)===solo)return {tb,i,solo};
+      if(!best)best={tb,i,solo};
+    }
+  return best;
+}
+const suggestTxt=id=>{const s=suggest(id);return s?`　建議 ${s.tb.label}-${s.i+1}`:'';};
 
 /* ===================== 渲染 ===================== */
 function render(){renderStage();renderList();renderStats();renderTeachers();renderLayoutPanel();renderBranchUI();}
@@ -591,9 +645,10 @@ function renderStage(){
           s.title=`${label(o)}　${o&&o.branch||''}　${t.label}-${i+1}`;
         }
       }else{
-        s.className='seat';
+        const so=isSolo(t,i);
+        s.className='seat'+(so?' solo':'');
         s.innerHTML=`<span class="sn">${i+1}</span>`;
-        s.title=`${t.label}-${i+1}　空位`;
+        s.title=`${t.label}-${i+1}　空位${so?'（走道邊，優先給單人）':''}`;
       }
       el.appendChild(s);
     }
@@ -622,7 +677,8 @@ function renderStats(){
   $('#legend').innerHTML=
     BRANCHES.map(b=>`<span><i style="background:${b.c}"></i>${b.k}</span>`).join('')+
     `<span><i style="background:${TEACH_C}"></i>老師</span>`+
-    `<span><i style="background:#fff;border:1.5px solid #D2D2D2"></i>空位</span>`;
+    `<span><i style="background:#fff;border:1.5px solid #D2D2D2"></i>空位</span>`+
+    `<span><i style="background:#FAFAFA;border:1.5px dashed #BDBDBD"></i>走道位·優先單人</span>`;
 }
 
 function renderBranchUI(){
@@ -702,14 +758,14 @@ function wireList(){
       case 'dec':p.count=Math.max(1,(p.count||1)-1);break;
       case 'checkin':
         p.checkedIn=true;p.checkinAt=Date.now();
-        picked=p.id;document.body.classList.add('picking');
-        banner(`${label(p)}（${p.count||1} 位）已報到 — 點座位入座`);
+        setPick(p.id);
+        banner(`${label(p)}（${p.count||1} 位）已報到 — 點座位入座${suggestTxt(p.id)}`);
         if(window.innerWidth<=860)document.body.classList.remove('sheet');
         break;
       case 'uncheck':unseat(p.id);p.checkedIn=false;p.checkinAt=null;if(picked===p.id)clearPick();break;
       case 'unseat':
-        unseat(p.id);picked=p.id;document.body.classList.add('picking');
-        banner(`${label(p)} 已離席 — 點座位重新安排`);
+        unseat(p.id);setPick(p.id);
+        banner(`${label(p)} 已離席 — 點座位重新安排${suggestTxt(p.id)}`);
         if(window.innerWidth<=860)document.body.classList.remove('sheet');
         break;
     }
@@ -720,9 +776,9 @@ function wireList(){
     r.onclick=()=>{
       if(picked===r.dataset.id){clearPick();hideBanner();}
       else{
-        picked=r.dataset.id;document.body.classList.add('picking');
+        setPick(r.dataset.id);
         const p=P(picked);
-        banner(`${label(p)}（${p.count||1} 位）— 點座位入座`);
+        banner(`${label(p)}（${p.count||1} 位）— 點座位入座${suggestTxt(p.id)}`);
         if(window.innerWidth<=860)document.body.classList.remove('sheet');
       }
       renderList();
@@ -751,7 +807,7 @@ function renderTeachers(){
   $$('#tlist .prow').forEach(r=>r.onclick=()=>{
     const id=r.dataset.tid;
     if(picked===id){clearPick();hideBanner();}
-    else{picked=id;document.body.classList.add('picking');
+    else{setPick(id);
       banner(`${T(id).branch||''} ${T(id).name} 老師 — 點座位補位`);
       if(window.innerWidth<=860)document.body.classList.remove('sheet');}
     renderTeachers();
@@ -809,7 +865,16 @@ function wireStage(){
     };
     s.onclick=e=>{
       e.stopPropagation();
-      if(editing){selId=tid;render();return;}
+      if(editing){
+        const tb=S.layout.tables.find(x=>x.id===tid);
+        if(selId===tid&&tb){                      // 選到的桌子再點一次座位＝切換單人優先
+          const arr=tb.solo||(tb.solo=[]), k=arr.indexOf(idx);
+          k<0?arr.push(idx):arr.splice(k,1);
+          toast(`${tb.label}-${idx+1} ${k<0?'設為':'取消'}單人優先`);
+          commit();return;
+        }
+        selId=tid;render();return;
+      }
       const a=S.assign[key(tid,idx)];
       if(picked){
         if(place(picked,tid,idx)){clearPick();hideBanner();commit();}
@@ -924,14 +989,17 @@ function renderLayoutPanel(){
   $('#roomW').value=S.layout.room.w;$('#roomH').value=S.layout.room.h;
   const t=S.layout.tables.find(x=>x.id===selId);
   $('#selBox').style.display=(editing&&t)?'':'none';
-  if(t){$('#selLabel').textContent=t.label;$('#selName').value=t.label;$('#seatCount').textContent=t.seats;}
+  if(t){$('#selLabel').textContent=t.label;$('#selName').value=t.label;$('#seatCount').textContent=t.seats;
+    const so=(t.solo||[]).filter(i=>i<t.seats).sort((a,b)=>a-b);
+    $('#selSolo').textContent=so.length?so.map(i=>t.label+'-'+(i+1)).join('、'):'無';}
 }
 $('#editToggle').onclick=()=>{editing=!editing;selId=null;clearPick();render();};
 $('#selName').oninput=e=>{const t=S.layout.tables.find(x=>x.id===selId);
   if(t){t.label=e.target.value;$('#selLabel').textContent=t.label;renderStage();save();}};
 $('#seatPlus').onclick=()=>{const t=S.layout.tables.find(x=>x.id===selId);if(t&&t.seats<10){t.seats++;commit();}};
 $('#seatMinus').onclick=()=>{const t=S.layout.tables.find(x=>x.id===selId);
-  if(t&&t.seats>1){delete S.assign[key(t.id,t.seats-1)];t.seats--;commit();}};
+  if(t&&t.seats>1){delete S.assign[key(t.id,t.seats-1)];t.seats--;
+    t.solo=(t.solo||[]).filter(i=>i<t.seats);commit();}};
 $('#selDel').onclick=()=>{
   const t=S.layout.tables.find(x=>x.id===selId);
   if(!t||!confirm(`刪除 ${t.label}？`))return;
@@ -940,14 +1008,14 @@ $('#selDel').onclick=()=>{
 };
 const maxY=()=>S.layout.tables.reduce((a,t)=>Math.max(a,t.y),ROW_Y0-ROW_PITCH);
 $('#addTable').onclick=()=>{
-  const t={id:'t'+uid(),label:'新'+(S.layout.tables.length+1),x:COL_X[0],y:maxY()+ROW_PITCH,seats:3};
+  const t={id:'t'+uid(),label:'新'+(S.layout.tables.length+1),x:COL_X[0],y:maxY()+ROW_PITCH,seats:3,solo:[0]};
   S.layout.tables.push(t);
   if(t.y+TABLE_H+40>S.layout.room.h)S.layout.room.h=t.y+TABLE_H+60;
   editing=true;selId=t.id;commit();
 };
 $('#addRow').onclick=()=>{
   const y=maxY()+ROW_PITCH, n=Math.round((y-ROW_Y0)/ROW_PITCH);
-  COL_X.forEach((x,c)=>S.layout.tables.push({id:'t'+uid(),label:(ROW_LETTER[n]||'Z')+(c+1),x,y,seats:3}));
+  COL_X.forEach((x,c)=>S.layout.tables.push({id:'t'+uid(),label:(ROW_LETTER[n]||'Z')+(c+1),x,y,seats:3,solo:soloOf(c,3)}));
   if(y+TABLE_H+40>S.layout.room.h)S.layout.room.h=y+TABLE_H+60;
   editing=true;commit();fit();
 };

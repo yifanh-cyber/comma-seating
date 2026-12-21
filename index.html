@@ -217,6 +217,10 @@ body.editing .table{cursor:move}
 body.moving #bannerOff{display:block}
 /* 移動中：原本的座位虛線淡出，提示可以點新位置 */
 body.moving .seat.from{opacity:.4;border:2px dashed #fff;box-shadow:0 0 0 2px var(--red)}
+/* 可以跟他對調的人 */
+body.moving .seat.swapok{box-shadow:0 0 0 2px rgba(17,17,17,.5)}
+body.moving .seat.swapok::after{content:'⇄';position:absolute;top:0;right:3px;font-size:10px;
+  font-weight:700;color:#fff;opacity:.85}
 
 #toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);z-index:300;
   background:var(--black);color:#fff;padding:11px 20px;border-radius:999px;font-size:13px;
@@ -619,7 +623,7 @@ function seatCode(k){const[t,i]=k.split(':');const o=S.layout.tables.find(x=>x.i
 function mainSeatCode(id){const ks=seatsOf(id);const m=ks.find(k=>S.assign[k].main)||ks[0];
   return m?seatCode(m):'';}
 function clearPick(){picked=null;document.body.classList.remove('picking','pick1','pickN','moving');
-  $$('#world .seat.from').forEach(s=>s.classList.remove('from'));}
+  $$('#world .seat.from,#world .seat.swapok').forEach(s=>s.classList.remove('from','swapok'));}
 function setPick(id,moving){
   const o=who(id), n=T(id)?1:Math.max(1,(o&&o.count)||1);
   clearPick();
@@ -629,9 +633,16 @@ function setPick(id,moving){
   document.body.classList.toggle('pickN',n>1);
   if(moving){
     document.body.classList.add('moving');
-    seatsOf(id).forEach(k=>{const[t,i]=k.split(':');
-      const el=document.querySelector(`#world .seat[data-tid="${t}"][data-idx="${i}"]`);
-      if(el)el.classList.add('from');});
+    const mine=seatsOf(id).length;
+    const at=k=>{const[t,i]=k.split(':');
+      return document.querySelector(`#world .seat[data-tid="${t}"][data-idx="${i}"]`);};
+    seatsOf(id).forEach(k=>{const el=at(k);if(el)el.classList.add('from');});
+    /* 座位數一樣的人標上 ⇄ —— 點下去就是兩個人直接對調 */
+    Object.keys(S.assign).forEach(k=>{
+      const a=S.assign[k];
+      if(!a||a.pid===id||seatsOf(a.pid).length!==mine)return;
+      const el=at(k);if(el)el.classList.add('swapok');
+    });
   }
 }
 const fullName=id=>{const o=who(id);return T(id)?`${o.name} 老師`:label(o);};
@@ -640,7 +651,7 @@ function startMove(id){
   const o=who(id);if(!o)return;
   const n=T(id)?1:Math.max(1,o.count||1);
   setPick(id,true);
-  banner(`移動 ${fullName(id)}${n>1?`（${n} 位）`:''} — 點新的座位`);
+  banner(`移動 ${fullName(id)}${n>1?`（${n} 位）`:''} — 點空位搬過去，或點 ⇄ 的人直接對調`);
 }
 
 /* ===================== 合併（和 Code.gs 裡那份必須一致） =====================
@@ -849,6 +860,33 @@ function place(id,tid,idx){
   if(!isT&&n>1&&run.some(i=>isSolo(tb,i)))toast(`已入座。${tb.label} 用到了走道的單人位`);
   return true;
 }
+/* 兩個人直接對調。座位數一樣才換得動，不限同一排 */
+function swapSeats(a,b){
+  const srt=ks=>ks.slice().sort((x,y)=>(+x.split(':')[1])-(+y.split(':')[1]));
+  const ka=srt(seatsOf(a)), kb=srt(seatsOf(b));
+  if(!ka.length||!kb.length||ka.length!==kb.length)return false;
+  const ta=!!T(a), tb=!!T(b);
+  ka.forEach((k,i)=>S.assign[k]={pid:b,main:i===0,t:tb});
+  kb.forEach((k,i)=>S.assign[k]={pid:a,main:i===0,t:ta});
+  return true;
+}
+/* 把 id 放到這一格：空位就入座，有別人就改成兩個人對調 */
+function seatOrSwap(id,tid,idx){
+  const a=S.assign[key(tid,idx)];
+  if(a&&a.pid===id){clearPick();hideBanner();render();return;}   // 點回自己的位子＝取消
+  if(a){
+    const mine=seatsOf(id).length, theirs=seatsOf(a.pid).length;
+    if(!mine)return toast('這個位子已經有人坐了，請點空位',true);
+    if(mine!==theirs)
+      return toast(`${fullName(id)} ${mine} 位、${fullName(a.pid)} ${theirs} 位 — 人數不同沒辦法直接換，請先讓一位離席`,true);
+    const n1=fullName(id), n2=fullName(a.pid);
+    swapSeats(id,a.pid);
+    clearPick();hideBanner();commit();
+    toast(`${n1} 和 ${n2} 已對調`);
+    return;
+  }
+  if(place(id,tid,idx)){clearPick();hideBanner();commit();}
+}
 /* 建議位：單人優先推走道位，多人推「剛好塞得下」的桌子 */
 function suggest(id){
   const o=who(id);if(!o)return null;
@@ -930,6 +968,9 @@ function renderStage(){
         s.title=`${t.label}-${i+1}　空位${so?'（走道邊，優先給單人）':''}`;
       }
       if(a&&a.pid===picked&&document.body.classList.contains('moving'))s.classList.add('from');
+      /* 搬人的時候，座位數一樣的人標起來 —— 點下去就是兩個人對調 */
+      if(a&&picked&&a.pid!==picked&&document.body.classList.contains('moving')
+         &&seatsOf(picked).length===seatsOf(a.pid).length)s.classList.add('swapok');
       el.appendChild(s);
     }
     w.appendChild(el);
@@ -1254,7 +1295,7 @@ function wireStage(){
     s.ondrop=e=>{
       e.preventDefault();s.classList.remove('drop');
       const id=e.dataTransfer.getData('text/plain');
-      if(id&&place(id,tid,idx)){clearPick();hideBanner();commit();}
+      if(id)seatOrSwap(id,tid,idx);
     };
     s.onclick=e=>{
       e.stopPropagation();
@@ -1264,11 +1305,7 @@ function wireStage(){
         selId=tid;render();return;
       }
       const a=S.assign[key(tid,idx)];
-      if(picked){
-        if(a&&a.pid===picked){clearPick();hideBanner();render();return;}  // 點回原位＝取消
-        if(place(picked,tid,idx)){clearPick();hideBanner();commit();}
-        return;
-      }
+      if(picked){seatOrSwap(picked,tid,idx);return;}
       if(a){
         startMove(a.pid);
       }else{

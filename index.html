@@ -94,6 +94,18 @@ select.field{background:var(--white) url("data:image/svg+xml;utf8,<svg xmlns='ht
 .prow[draggable]{cursor:grab}
 .prow.picked{box-shadow:0 0 0 2px var(--c,var(--red));background:#FFF4F5}
 .prow.seated{opacity:.74;background:var(--soft)}
+/* 老師列多一顆「改機動／改入座」，擠不下就把按鈕放到第二行，座位代號才不會被截掉 */
+.prow.trow{flex-wrap:wrap;row-gap:7px}
+.prow.trow .pinfo{flex:1 0 100%}
+.prow.trow .act{flex:1}
+/* 機動老師：不佔位，列表上壓低存在感 */
+.prow.flt{background:var(--soft);border-style:dashed}
+.prow.flt .pname{color:#6E6E6E}
+.tgrp{font-size:11px;font-weight:700;color:#9A9A9A;letter-spacing:.04em;margin:6px 0 1px}
+.tgrp:first-child{margin-top:0}
+.tfloat{display:flex;align-items:center;gap:6px;font-size:11.5px;color:#777;margin-bottom:10px;
+  cursor:pointer}
+.tfloat input{accent-color:var(--red)}
 .pinfo{flex:1;min-width:0}
 .pname{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   display:flex;align-items:center;gap:6px}
@@ -139,12 +151,14 @@ body.audit .pay:not(.on){border-color:var(--red);color:var(--red)}
 .desk{position:absolute;left:0;top:0;height:30px;width:100%;background:#ECECEC;
   border:1.5px solid #CFCFCF;border-radius:4px}
 .tlabel{position:absolute;left:1px;top:-24px;font-size:15px;font-weight:900;color:#C4C4C4;letter-spacing:1px}
-.seat{position:absolute;top:44px;width:45px;height:45px;border-radius:9px;
+.seat{position:absolute;top:44px;width:54px;height:45px;border-radius:9px;
   border:1.5px solid #D2D2D2;background:var(--white);display:flex;align-items:center;
   justify-content:center;color:#C4C4C4;cursor:pointer;overflow:hidden;transition:.12s}
-.seat .sn{font-size:15px;font-weight:700;line-height:1.02;text-align:center;padding:0 1px;
-  word-break:break-all;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.seat .sn.long{font-size:12.5px;line-height:1.08}
+/* 名字一律一行，字數多就縮字級，不折行 */
+.seat .sn{font-size:15px;font-weight:700;line-height:1;text-align:center;
+  white-space:nowrap;overflow:hidden}
+.seat .sn.long{font-size:12px}
+.seat .sn.xlong{font-size:9.5px}
 .seat.occ{background:var(--c,var(--red));border-color:var(--c,var(--red));color:#fff}
 .seat.occ .sn{font-weight:900}
 .seat.occ.extra{opacity:.88}
@@ -445,7 +459,7 @@ body.cast .legend{font-size:13px;padding:10px 14px}
       <div class="pad">
         <div class="box">
           <h4>老師補位</h4>
-          <p class="hint" style="margin-bottom:10px">三人桌若只坐了 1～2 位家長，剩下的空位由老師補上。點老師名字再點座位即可，或直接一鍵補滿。</p>
+          <p class="hint" style="margin-bottom:10px">三人桌若只坐了 1～2 位家長，剩下的空位由老師補上。點老師名字再點座位即可，或直接一鍵補滿。只在互動環節蹲旁邊帶的老師設成「機動」，就不會被派去佔位。</p>
           <button class="wbtn dark" id="autoFill">一鍵補滿所有畸零空位</button>
           <button class="wbtn danger" id="clearTeach" style="margin-top:7px">清空所有老師座位</button>
         </div>
@@ -453,10 +467,11 @@ body.cast .legend{font-size:13px;padding:10px 14px}
         <div class="box">
           <h4>老師名單</h4>
           <input class="field" id="tName" placeholder="老師姓名" style="margin-bottom:7px">
-          <div style="display:flex;gap:6px;margin-bottom:10px">
+          <div style="display:flex;gap:6px;margin-bottom:7px">
             <select class="field" id="tBranch" style="flex:1"></select>
             <button class="wbtn dark" id="tAdd" style="width:72px">新增</button>
           </div>
+          <label class="tfloat"><input type="checkbox" id="tFloat">機動（不入座，只在互動環節帶）</label>
           <div id="tlist" style="display:flex;flex-direction:column;gap:6px"></div>
         </div>
       </div>
@@ -550,7 +565,8 @@ body.cast .legend{font-size:13px;padding:10px 14px}
 
 <script>
 /* ===================== 常數 ===================== */
-const SEAT_W=45, SEAT_H=45, DESK_H=30, GAP=14, TABLE_H=DESK_H+GAP+SEAT_H;
+/* 座位加寬到 54：三個字的名字要排得進同一行，不能折行 */
+const SEAT_W=54, SEAT_H=45, DESK_H=30, GAP=14, TABLE_H=DESK_H+GAP+SEAT_H;
 const ROW_PITCH=135, COL_X=[300,490,680,870], ROW_Y0=200, DEFAULT_ROWS=6;
 const ROW_LETTER='ABCDEFGHIJKL';
 const LS='comma-seating-v2';
@@ -888,11 +904,19 @@ function seatOrSwap(id,tid,idx){
   if(place(id,tid,idx)){clearPick();hideBanner();commit();}
 }
 /* 建議位：單人優先推走道位，多人推「剛好塞得下」的桌子 */
+/* 派位順序：先前排，同一排從中間往兩邊，大家才會坐得集中、不會散在後面角落 */
+function seatOrder(){
+  const ts=S.layout.tables;
+  if(!ts.length)return [];
+  const l=Math.min(...ts.map(t=>t.x)), r=Math.max(...ts.map(t=>t.x+t.seats*SEAT_W));
+  const cx=(l+r)/2, off=t=>Math.abs(t.x+t.seats*SEAT_W/2-cx);
+  return ts.slice().sort((a,b)=>(a.y-b.y)||(off(a)-off(b))||(a.x-b.x));
+}
 function suggest(id){
   const o=who(id);if(!o)return null;
   const n=T(id)?1:Math.max(1,o.count||1);
   let best=null;
-  for(const tb of S.layout.tables)
+  for(const tb of seatOrder())
     for(let i=0;i<tb.seats;i++){
       const run=findRun(tb,i,n);
       if(!run||run[0]!==i)continue;
@@ -914,7 +938,10 @@ function renderStage(){
   w.innerHTML='';
   const room=document.createElement('div');
   room.className='room';
-  room.style.cssText=`left:0;top:0;width:${L.room.w}px;height:${L.room.h}px`;
+  /* 平常只畫到真正有東西的範圍，白框才不會被畫面裁掉、看起來像沒顯示完；
+     編輯版面時才畫完整的房間，不然不知道桌子能拖到哪 */
+  const rb=editing?{x:0,y:0,w:L.room.w,h:L.room.h}:contentBox();
+  room.style.cssText=`left:${rb.x}px;top:${rb.y}px;width:${rb.w}px;height:${rb.h}px`;
   w.appendChild(room);
 
   const sb=document.createElement('div');
@@ -947,7 +974,7 @@ function renderStage(){
       s.style.left=(i*SEAT_W)+'px';
       if(a){
         const o=who(a.pid);
-        const lg=n=>n.length>=4?' long':'';
+        const lg=n=>n.length>=5?' xlong':(n.length>=4?' long':'');
         if(a.t){
           const nm=shortLabel(o);
           s.className='seat teach';
@@ -1175,26 +1202,42 @@ function wireList(){
 }
 
 /* ===================== 老師 ===================== */
+/* 機動老師：只在互動環節蹲在旁邊帶，不佔座位，也不會被一鍵補位派出去 */
+const seatless=t=>!!(t&&t.float);
 function renderTeachers(){
   const box=$('#tlist');
   if(!S.teachers.length){box.innerHTML='<p class="hint">尚未新增老師</p>';return;}
-  box.innerHTML=S.teachers.map(t=>{
-    const code=mainSeatCode(t.id);
-    return `<div class="prow${picked===t.id?' picked':''}" data-tid="${t.id}" style="--c:${bcolor(t.branch)}">
+  const row=t=>{
+    const code=mainSeatCode(t.id), fl=seatless(t);
+    return `<div class="prow trow${picked===t.id?' picked':''}${fl?' flt':''}" data-tid="${t.id}" style="--c:${bcolor(t.branch)}">
       <div class="pinfo"><div class="pname"><i></i>${t.name}</div>
-      <div class="pmeta">${t.branch||'未分校'}　·　${code?`座位 <span class="sc" data-find="${t.id}">${code}</span>`:'未入座'}</div></div>
-      ${code?`<button class="act ghost" data-tact="off" data-id="${t.id}">離席</button>`:''}
+      <div class="pmeta">${t.branch||'未分校'}　·　${fl?'機動，不佔位':(code?`座位 <span class="sc" data-find="${t.id}">${code}</span>`:'未入座')}</div></div>
+      <button class="act ghost" data-tact="mode" data-id="${t.id}"
+        title="${fl?'改成入座補位':'改成機動，不佔座位'}">改${fl?'入座':'機動'}</button>
+      ${(!fl&&code)?`<button class="act ghost" data-tact="off" data-id="${t.id}">離席</button>`:''}
       <button class="act ghost" data-tact="del" data-id="${t.id}">刪除</button></div>`;
-  }).join('');
+  };
+  const sit=S.teachers.filter(t=>!seatless(t)), flt=S.teachers.filter(seatless);
+  box.innerHTML=
+    (sit.length?`<div class="tgrp">入座補位 ${sit.length}</div>`+sit.map(row).join(''):'')+
+    (flt.length?`<div class="tgrp">機動 · 不入座 ${flt.length}</div>`+flt.map(row).join(''):'');
   $$('#tlist [data-tact]').forEach(b=>b.onclick=e=>{
     e.stopPropagation();
-    if(b.dataset.tact==='off')unseat(b.dataset.id);
-    else{unseat(b.dataset.id);S.teachers=S.teachers.filter(x=>x.id!==b.dataset.id);}
+    const id=b.dataset.id, t=T(id);
+    if(b.dataset.tact==='mode'){
+      if(!t)return;
+      if(seatless(t))delete t.float;
+      else{unseat(id);t.float=true;if(picked===id){clearPick();hideBanner();}}
+      toast(`${t.name} 老師改成${seatless(t)?'機動，不佔座位':'入座補位'}`);
+    }
+    else if(b.dataset.tact==='off')unseat(id);
+    else{unseat(id);S.teachers=S.teachers.filter(x=>x.id!==id);}
     commit();
   });
   $$('#tlist [data-find]').forEach(e=>e.onclick=ev=>{ev.stopPropagation();findPerson(e.dataset.find);});
   $$('#tlist .prow').forEach(r=>r.onclick=()=>{
     const id=r.dataset.tid;
+    if(seatless(T(id)))return toast(`${T(id).name} 老師是機動，要入座請先按「改成入座」`,true);
     if(picked===id){clearPick();hideBanner();}
     else{
       if(seatsOf(id).length)startMove(id);        // 已入座＝改成換位置
@@ -1206,15 +1249,17 @@ function renderTeachers(){
 $('#tAdd').onclick=()=>{
   const n=$('#tName').value.trim();
   if(!n)return toast('請輸入姓名',true);
-  S.teachers.push({id:uid(),name:n,branch:$('#tBranch').value});
+  const t={id:uid(),name:n,branch:$('#tBranch').value};
+  if($('#tFloat').checked)t.float=true;
+  S.teachers.push(t);
   $('#tName').value='';commit();
 };
 $('#tName').onkeydown=e=>{if(e.key==='Enter')$('#tAdd').click();};
 
 function autoFillTeachers(){
-  const pool=S.teachers.filter(t=>!seatsOf(t.id).length);
-  let n=0;
-  for(const tb of S.layout.tables){
+  const pool=S.teachers.filter(t=>!seatless(t)&&!seatsOf(t.id).length);
+  let n=0,gap=0;
+  for(const tb of seatOrder()){
     let occ=0; const bs=[];
     for(let i=0;i<tb.seats;i++){
       const a=S.assign[key(tb.id,i)];
@@ -1225,15 +1270,15 @@ function autoFillTeachers(){
     }
     if(occ===0||occ===tb.seats)continue;            // 空桌或已滿都略過
     for(let i=0;i<tb.seats;i++){
-      if(!free(tb.id,i)||!pool.length)continue;
+      if(!free(tb.id,i))continue;
+      if(!pool.length){gap++;continue;}              // 老師不夠，記下還差幾格
       let k=pool.findIndex(t=>bs.includes(t.branch)); // 優先派同分校的老師
       if(k<0)k=0;
       S.assign[key(tb.id,i)]={pid:pool.splice(k,1)[0].id,main:true,t:true};
       n++;
     }
-    if(!pool.length)break;
   }
-  return {n,left:pool.length};
+  return {n,left:pool.length,gap};
 }
 /* ===================== 示範資料（可一鍵清掉，不碰真實名單） ===================== */
 const DEMO_P=[
@@ -1270,9 +1315,10 @@ $('#demoClear').onclick=()=>{
 
 $('#autoFill').onclick=()=>{
   if(!S.teachers.length)return toast('請先新增老師名單',true);
-  const {n,left}=autoFillTeachers();
+  const {n,left,gap}=autoFillTeachers();
   commit();
-  toast(n?`已安排 ${n} 位老師補位`+(left?'':'（老師已用完）'):'沒有需要補的空位');
+  const short=gap?`，還差 ${gap} 位老師`:'';
+  toast(n?`已安排 ${n} 位老師補位`+(short||(left?'':'（老師已用完）')):(gap?`老師不夠，還有 ${gap} 個畸零空位沒補`:'沒有需要補的空位'),!!gap);
 };
 $('#clearTeach').onclick=()=>{
   Object.keys(S.assign).forEach(k=>{if(S.assign[k].t)delete S.assign[k];});
@@ -1402,10 +1448,11 @@ function contentBox(){
       x1=Math.max(L.room.w*.68, L.room.w*.42+170, L.room.w-230),
       y1=L.room.h-18;
   L.tables.forEach(t=>{
-    x0=Math.min(x0,t.x); y0=Math.min(y0,t.y);
+    x0=Math.min(x0,t.x); y0=Math.min(y0,t.y-26);   // -26 給桌子上方的 A1 標籤
     x1=Math.max(x1,t.x+t.seats*SEAT_W); y1=Math.max(y1,t.y+TABLE_H);
   });
-  return {x:x0,y:y0,w:Math.max(1,x1-x0),h:Math.max(1,y1-y0)};
+  const m=22;
+  return {x:x0-m,y:y0-m,w:Math.max(1,x1-x0)+m*2,h:Math.max(1,y1-y0)+m*2};
 }
 function fit(){
   const r=$('#stage').getBoundingClientRect();
@@ -1469,7 +1516,8 @@ $('#soloReset').onclick=()=>{
     .forEach((t,i)=>t.solo=soloOf(i,t.seats)));
   commit();toast('走道位已還原預設');
 };
-$('#editToggle').onclick=()=>{editing=!editing;selId=null;clearPick();render();};
+/* 進出編輯模式時白框範圍會變（整個房間 ↔ 只到桌子），要重新全覽一次 */
+$('#editToggle').onclick=()=>{editing=!editing;selId=null;clearPick();render();fit();};
 $('#selName').oninput=e=>{const t=S.layout.tables.find(x=>x.id===selId);
   if(t){t.label=e.target.value;$('#selLabel').textContent=t.label;renderStage();save();}};
 $('#seatPlus').onclick=()=>{const t=S.layout.tables.find(x=>x.id===selId);if(t&&t.seats<10){t.seats++;commit();}};

@@ -653,10 +653,13 @@ function setPick(id,moving){
     const at=k=>{const[t,i]=k.split(':');
       return document.querySelector(`#world .seat[data-tid="${t}"][data-idx="${i}"]`);};
     seatsOf(id).forEach(k=>{const el=at(k);if(el)el.classList.add('from');});
-    /* 座位數一樣的人標上 ⇄ —— 點下去就是兩個人直接對調 */
+    /* 換得動的人標上 ⇄ —— 點下去就是兩組直接對調，人數不同也可以 */
+    const seen={};
     Object.keys(S.assign).forEach(k=>{
       const a=S.assign[k];
-      if(!a||a.pid===id||seatsOf(a.pid).length!==mine)return;
+      if(!a||a.pid===id)return;
+      if(seen[a.pid]===undefined)seen[a.pid]=canSwap(id,a.pid);
+      if(!seen[a.pid])return;
       const el=at(k);if(el)el.classList.add('swapok');
     });
   }
@@ -876,27 +879,52 @@ function place(id,tid,idx){
   if(!isT&&n>1&&run.some(i=>isSolo(tb,i)))toast(`已入座。${tb.label} 用到了走道的單人位`);
   return true;
 }
-/* 兩個人直接對調。座位數一樣才換得動，不限同一排 */
+/* 兩個人直接對調，不限同一排。
+   人數不同也換得動：兩邊先清空，再各自搬到對方的位置，人多的那一組先放
+   （比較難塞，findRun 會自動往左挪讓他們坐在一起）。真的塞不下才退回原狀。*/
 function swapSeats(a,b){
   const srt=ks=>ks.slice().sort((x,y)=>(+x.split(':')[1])-(+y.split(':')[1]));
   const ka=srt(seatsOf(a)), kb=srt(seatsOf(b));
-  if(!ka.length||!kb.length||ka.length!==kb.length)return false;
+  if(!ka.length||!kb.length)return false;
   const ta=!!T(a), tb=!!T(b);
-  ka.forEach((k,i)=>S.assign[k]={pid:b,main:i===0,t:tb});
-  kb.forEach((k,i)=>S.assign[k]={pid:a,main:i===0,t:ta});
+  if(ka.length===kb.length){
+    ka.forEach((k,i)=>S.assign[k]={pid:b,main:i===0,t:tb});
+    kb.forEach((k,i)=>S.assign[k]={pid:a,main:i===0,t:ta});
+    return true;
+  }
+  const snap=Object.assign({},S.assign);
+  ka.concat(kb).forEach(k=>delete S.assign[k]);
+  const put=(id,isT,n,target)=>{
+    const [tid,i0]=target[0].split(':');
+    const t=S.layout.tables.find(x=>x.id===tid);
+    const run=t&&findRun(t,+i0,n);
+    if(!run)return false;
+    run.forEach((i,j)=>S.assign[key(tid,i)]={pid:id,main:j===0,t:isT});
+    return true;
+  };
+  const ok=ka.length>kb.length
+    ? put(a,ta,ka.length,kb)&&put(b,tb,kb.length,ka)
+    : put(b,tb,kb.length,ka)&&put(a,ta,ka.length,kb);
+  if(!ok){S.assign=snap;return false;}
   return true;
+}
+/* 試算：這兩組換得動嗎（不留下任何改動） */
+function canSwap(a,b){
+  const snap=Object.assign({},S.assign);
+  const ok=swapSeats(a,b);
+  S.assign=snap;
+  return ok;
 }
 /* 把 id 放到這一格：空位就入座，有別人就改成兩個人對調 */
 function seatOrSwap(id,tid,idx){
   const a=S.assign[key(tid,idx)];
   if(a&&a.pid===id){clearPick();hideBanner();render();return;}   // 點回自己的位子＝取消
   if(a){
-    const mine=seatsOf(id).length, theirs=seatsOf(a.pid).length;
+    const mine=seatsOf(id).length;
     if(!mine)return toast('這個位子已經有人坐了，請點空位',true);
-    if(mine!==theirs)
-      return toast(`${fullName(id)} ${mine} 位、${fullName(a.pid)} ${theirs} 位 — 人數不同沒辦法直接換，請先讓一位離席`,true);
     const n1=fullName(id), n2=fullName(a.pid);
-    swapSeats(id,a.pid);
+    if(!swapSeats(id,a.pid))
+      return toast(`${n1} 和 ${n2} 換不過來，桌上擠不下，請先讓一位離席`,true);
     clearPick();hideBanner();commit();
     toast(`${n1} 和 ${n2} 已對調`);
     return;
@@ -961,6 +989,15 @@ function renderStage(){
   dm.textContent='入口 ▲';
   w.appendChild(dm);
 
+  /* 搬人的時候先算好「跟誰換得動」，每個人只試算一次 */
+  const swapOK={};
+  if(picked&&document.body.classList.contains('moving'))
+    Object.keys(S.assign).forEach(k=>{
+      const p=S.assign[k]&&S.assign[k].pid;
+      if(!p||p===picked||swapOK[p]!==undefined)return;
+      swapOK[p]=canSwap(picked,p);
+    });
+
   L.tables.forEach(t=>{
     const el=document.createElement('div');
     el.className='table'+(selId===t.id?' sel':'');
@@ -995,9 +1032,8 @@ function renderStage(){
         s.title=`${t.label}-${i+1}　空位${so?'（走道邊，優先給單人）':''}`;
       }
       if(a&&a.pid===picked&&document.body.classList.contains('moving'))s.classList.add('from');
-      /* 搬人的時候，座位數一樣的人標起來 —— 點下去就是兩個人對調 */
-      if(a&&picked&&a.pid!==picked&&document.body.classList.contains('moving')
-         &&seatsOf(picked).length===seatsOf(a.pid).length)s.classList.add('swapok');
+      /* 換得動的人標上 ⇄ —— 點下去就是兩組直接對調，人數不同也可以 */
+      if(a&&swapOK[a.pid])s.classList.add('swapok');
       el.appendChild(s);
     }
     w.appendChild(el);

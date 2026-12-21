@@ -329,6 +329,16 @@ body.editing .table{cursor:move}
         </div>
 
         <div class="box">
+          <h4>示範資料</h4>
+          <p class="hint" style="margin:0 0 10px">先載一批假資料把流程跑一遍。真實名單進來前，按「清除示範資料」就會<b>只</b>刪掉假的，不會動到你自己輸入的。</p>
+          <div class="grid2">
+            <button class="wbtn" id="demoLoad">載入示範資料</button>
+            <button class="wbtn danger" id="demoClear">清除示範資料</button>
+          </div>
+          <p class="hint" id="demoStat" style="margin:9px 0 0"></p>
+        </div>
+
+        <div class="box">
           <h4>各分校人數</h4>
           <div id="branchStat" style="display:flex;flex-direction:column;gap:6px"></div>
         </div>
@@ -672,6 +682,8 @@ function renderStats(){
     <span class="pill ${waiting?'hot':''}">待入座 <b>${waiting}</b></span>
     <span class="pill">老師補 <b>${tUsed}</b></span>
     <span class="pill">座位 <b>${used}</b>/${total}</span>`;
+  const dp=S.parents.filter(p=>p.demo).length, dt=S.teachers.filter(t=>t.demo).length;
+  $('#demoStat').textContent=(dp||dt)?`目前混著 ${dp} 位示範家長、${dt} 位示範老師`:'目前沒有示範資料';
   $('#hCount').textContent=waiting;
   $('#hText').textContent=waiting?'位待入座':'全部入座';
   $('#legend').innerHTML=
@@ -821,8 +833,7 @@ $('#tAdd').onclick=()=>{
 };
 $('#tName').onkeydown=e=>{if(e.key==='Enter')$('#tAdd').click();};
 
-$('#autoFill').onclick=()=>{
-  if(!S.teachers.length)return toast('請先新增老師名單',true);
+function autoFillTeachers(){
   const pool=S.teachers.filter(t=>!seatsOf(t.id).length);
   let n=0;
   for(const tb of S.layout.tables){
@@ -844,8 +855,46 @@ $('#autoFill').onclick=()=>{
     }
     if(!pool.length)break;
   }
+  return {n,left:pool.length};
+}
+/* ===================== 示範資料（可一鍵清掉，不碰真實名單） ===================== */
+const DEMO_P=[
+  ['參天','王柏睿',1,1],['參天','林語彤',2,1],['參天','陳奕辰',1,0],['參天','張庭瑄',3,1],
+  ['旭日','黃昱翔',1,1],['旭日','吳沛妍',2,0],['旭日','劉承恩',1,1],['旭日','蔡宜蓁',2,1],
+  ['方舟','鄭宇翔',1,0],['方舟','許芯瑜',2,1],['方舟','謝明軒',1,1],['方舟','田雅琪',1,1],
+  ['心夢想','周子涵',1,1],['心夢想','洪睿謙',2,1],['心夢想','簡佳瑩',1,0],
+  ['極光','曾柏勳',1,1],['極光','邱若瑄',2,1],['極光','賴冠宇',1,1],['極光','葉品希',3,0]
+];
+const DEMO_T=[['參天','阿金'],['旭日','小葉'],['方舟','Ruby'],['心夢想','阿哲'],['極光','小美']];
+const hasDemo=()=>S.parents.some(p=>p.demo)||S.teachers.some(t=>t.demo);
+$('#demoLoad').onclick=()=>{
+  if(hasDemo())return toast('示範資料已經在裡面了',true);
+  DEMO_P.forEach(([b,st,c,paid])=>S.parents.push(
+    {id:uid(),student:st,branch:b,count:c,paid:!!paid,checkedIn:false,checkinAt:null,demo:true}));
+  DEMO_T.forEach(([b,n])=>S.teachers.push({id:uid(),name:n,branch:b,demo:true}));
+  const list=S.parents.filter(p=>p.demo);
+  list.slice(0,-3).forEach(p=>{const s=suggest(p.id);if(s)place(p.id,s.tb.id,s.i);});
+  list.slice(-3).forEach(p=>{p.checkedIn=true;p.checkinAt=Date.now();});  // 留 3 位讓你試入座
+  autoFillTeachers();
+  commit();fit();
+  toast('已載入示範資料，最後 3 位留在「待入座」讓你試試');
+};
+$('#demoClear').onclick=()=>{
+  if(!hasDemo())return toast('目前沒有示範資料');
+  if(!confirm('只刪掉示範的家長與老師，你自己輸入的不會動。確定？'))return;
+  S.parents.filter(p=>p.demo).forEach(p=>unseat(p.id));
+  S.teachers.filter(t=>t.demo).forEach(t=>unseat(t.id));
+  S.parents=S.parents.filter(p=>!p.demo);
+  S.teachers=S.teachers.filter(t=>!t.demo);
   commit();
-  toast(n?`已安排 ${n} 位老師補位`+(pool.length?'':'（老師已用完）'):'沒有需要補的空位');
+  toast('示範資料已清除');
+};
+
+$('#autoFill').onclick=()=>{
+  if(!S.teachers.length)return toast('請先新增老師名單',true);
+  const {n,left}=autoFillTeachers();
+  commit();
+  toast(n?`已安排 ${n} 位老師補位`+(left?'':'（老師已用完）'):'沒有需要補的空位');
 };
 $('#clearTeach').onclick=()=>{
   Object.keys(S.assign).forEach(k=>{if(S.assign[k].t)delete S.assign[k];});

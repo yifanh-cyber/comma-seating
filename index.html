@@ -157,8 +157,14 @@ body.audit .pay:not(.on){border-color:var(--red);color:var(--red)}
 /* 未繳註記：低調的小圓點，不帶文字也不帶顏色 */
 .seat.unpaid::before{content:'';position:absolute;right:4px;bottom:4px;width:5px;height:5px;
   border-radius:50%;background:rgba(255,255,255,.6)}
-body.audit .seat.unpaid{box-shadow:inset 0 0 0 3px #111}
+/* 對帳檢視才會亮起來的紅框＝未繳費 */
+/* 紅框內側墊一圈白，參天（紅色）那一校的座位才不會紅底配紅框看不出來 */
+body.audit .seat.unpaid{box-shadow:inset 0 0 0 3px var(--red),inset 0 0 0 5px #fff,
+  0 0 0 2px rgba(230,57,70,.35)}
 body.audit .seat.unpaid::before{width:7px;height:7px;background:#fff}
+.legend span.lgAudit{display:none;color:var(--red);font-weight:700}
+body.audit .legend span.lgAudit{display:flex}
+.lgAudit i{box-shadow:inset 0 0 0 3px var(--red)}
 .seat.drop{border-color:var(--black);background:#FFE9EB;border-style:dashed;transform:scale(1.08)}
 body.picking .seat:not(.occ):not(.teach){border-color:var(--red);border-style:dashed;background:#FFF6F7}
 /* 走道邊座位：優先安排單人。只在空位時顯示，坐下後標記自動消失 */
@@ -468,7 +474,7 @@ body.cast .legend{font-size:13px;padding:10px 14px}
         <div class="box">
           <h4>繳費狀況</h4>
           <div id="payBox"></div>
-          <p class="hint" style="margin:10px 0 9px">座位表上<b>未繳</b>只有一個很小的白點，家長看不出來。要核對時再開對帳檢視，對完記得關掉。</p>
+          <p class="hint" style="margin:10px 0 9px">座位表上<b>未繳</b>平常只有一個很小的白點，家長看不出來。<br>開啟<b>對帳檢視</b>後，未繳的座位會亮出<b style="color:var(--red)">紅框</b>，一眼就看得到；<b>對完記得關掉</b>，也不要在投影時開。</p>
           <button class="wbtn" id="auditToggle">開啟對帳檢視</button>
         </div>
 
@@ -955,7 +961,8 @@ function renderStats(){
     BRANCHES.map(b=>`<span><i style="background:${b.c}"></i>${b.k}</span>`).join('')+
     `<span><i style="background:${TEACH_C}"></i>老師</span>`+
     `<span><i style="background:#fff;border:1.5px solid #D2D2D2"></i>空位</span>`+
-    `<span><i style="background:#FAFAFA;border:1.5px dashed #BDBDBD"></i>走道位·優先單人</span>`;
+    `<span><i style="background:#FAFAFA;border:1.5px dashed #BDBDBD"></i>走道位·優先單人</span>`+
+    `<span class="lgAudit"><i style="background:#fff;border:1.5px solid #D2D2D2"></i>亮紅框＝未繳費</span>`;
 }
 
 function renderBranchUI(){

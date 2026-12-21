@@ -1394,13 +1394,29 @@ function zoomBy(f){
   view.x=mx-(mx-view.x)*(nz/view.z);view.y=my-(my-view.y)*(nz/view.z);
   view.z=nz;applyView();
 }
+/* 實際有東西的範圍（桌子＋螢幕／講台／入口），不是整個房間的白框。
+   房間左右常留一大片空地，照房間縮放會讓座位變得很小、畫面看起來沒滿版 */
+function contentBox(){
+  const L=S.layout;
+  let x0=L.room.w*.18, y0=30,
+      x1=Math.max(L.room.w*.68, L.room.w*.42+170, L.room.w-230),
+      y1=L.room.h-18;
+  L.tables.forEach(t=>{
+    x0=Math.min(x0,t.x); y0=Math.min(y0,t.y);
+    x1=Math.max(x1,t.x+t.seats*SEAT_W); y1=Math.max(y1,t.y+TABLE_H);
+  });
+  return {x:x0,y:y0,w:Math.max(1,x1-x0),h:Math.max(1,y1-y0)};
+}
 function fit(){
   const r=$('#stage').getBoundingClientRect();
-  const pad=window.innerWidth<=860?30:70;
-  const z=Math.min((r.width-pad)/S.layout.room.w,(r.height-pad-(window.innerWidth<=860?54:0))/S.layout.room.h);
+  const mob=window.innerWidth<=860;
+  const pad=mob?16:28;
+  /* 編輯版面時要看得到整個房間，才知道桌子能拖到哪 */
+  const b=editing?{x:0,y:0,w:S.layout.room.w,h:S.layout.room.h}:contentBox();
+  const z=Math.min(2.2,(r.width-pad)/b.w,(r.height-pad-(mob?54:0))/b.h);
   view.z=z;
-  view.x=(r.width-S.layout.room.w*z)/2;
-  view.y=(r.height-S.layout.room.h*z)/2-(window.innerWidth<=860?22:0);
+  view.x=(r.width-b.w*z)/2-b.x*z;
+  view.y=(r.height-b.h*z)/2-b.y*z-(mob?22:0);
   applyView();
 }
 $('#zIn').onclick=()=>zoomBy(1.2);

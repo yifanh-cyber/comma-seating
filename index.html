@@ -86,7 +86,7 @@ select.field{background:var(--white) url("data:image/svg+xml;utf8,<svg xmlns='ht
 .prow{border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:var(--white);
   display:flex;align-items:center;gap:8px;transition:.15s}
 .prow.waiting{border-left:3px solid var(--c,var(--red));background:#FFFCFC}
-.prow.waiting[draggable]{cursor:grab}
+.prow[draggable]{cursor:grab}
 .prow.picked{box-shadow:0 0 0 2px var(--c,var(--red));background:#FFF4F5}
 .prow.seated{opacity:.74;background:var(--soft)}
 .pinfo{flex:1;min-width:0}
@@ -191,6 +191,11 @@ body.editing .table{cursor:move}
 .banner.show{display:flex}
 .banner span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .banner button{color:#fff;opacity:.6;font-size:16px;line-height:1;flex:none}
+#bannerOff{display:none;font-size:11.5px;font-weight:600;opacity:1;padding:3px 9px;
+  border-radius:999px;background:rgba(255,255,255,.16)}
+body.moving #bannerOff{display:block}
+/* 移動中：原本的座位虛線淡出，提示可以點新位置 */
+body.moving .seat.from{opacity:.4;border:2px dashed #fff;box-shadow:0 0 0 2px var(--red)}
 
 #toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);z-index:300;
   background:var(--black);color:#fff;padding:11px 20px;border-radius:999px;font-size:13px;
@@ -265,7 +270,7 @@ body.editing .table{cursor:move}
 <div class="shell">
   <section class="stage" id="stage">
     <div id="world"></div>
-    <div class="banner" id="banner"><span id="bannerTxt"></span><button id="bannerX">×</button></div>
+    <div class="banner" id="banner"><span id="bannerTxt"></span><button id="bannerOff">離席</button><button id="bannerX">×</button></div>
     <div class="legend" id="legend"></div>
     <div class="zoomer">
       <button id="zIn">＋</button><button id="zOut">−</button><button id="zFit">全覽</button>
@@ -501,7 +506,12 @@ function toast(m,err){const e=$('#toast');e.textContent=m;e.className='show'+(er
   clearTimeout(toastT);toastT=setTimeout(()=>e.className='',2200);}
 function banner(m){$('#bannerTxt').textContent=m;$('#banner').classList.add('show');}
 function hideBanner(){$('#banner').classList.remove('show');}
-$('#bannerX').onclick=()=>{hideBanner();clearPick();};
+$('#bannerX').onclick=()=>{hideBanner();clearPick();render();};
+$('#bannerOff').onclick=()=>{
+  const id=picked;if(!id)return;
+  if(!confirm(`${fullName(id)} 要離席嗎？`))return;
+  unseat(id);hideBanner();clearPick();commit();
+};
 
 const seatsOf=id=>Object.keys(S.assign).filter(k=>S.assign[k].pid===id);
 const statusOf=p=>!p.checkedIn?'none':(seatsOf(p.id).length?'seated':'waiting');
@@ -509,13 +519,29 @@ function seatCode(k){const[t,i]=k.split(':');const o=S.layout.tables.find(x=>x.i
   return (o?o.label:'?')+'-'+(+i+1);}
 function mainSeatCode(id){const ks=seatsOf(id);const m=ks.find(k=>S.assign[k].main)||ks[0];
   return m?seatCode(m):'';}
-function clearPick(){picked=null;document.body.classList.remove('picking','pick1','pickN');}
-function setPick(id){
+function clearPick(){picked=null;document.body.classList.remove('picking','pick1','pickN','moving');
+  $$('#world .seat.from').forEach(s=>s.classList.remove('from'));}
+function setPick(id,moving){
   const o=who(id), n=T(id)?1:Math.max(1,(o&&o.count)||1);
+  clearPick();
   picked=id;
   document.body.classList.add('picking');
   document.body.classList.toggle('pick1',n===1);
   document.body.classList.toggle('pickN',n>1);
+  if(moving){
+    document.body.classList.add('moving');
+    seatsOf(id).forEach(k=>{const[t,i]=k.split(':');
+      const el=document.querySelector(`#world .seat[data-tid="${t}"][data-idx="${i}"]`);
+      if(el)el.classList.add('from');});
+  }
+}
+const fullName=id=>{const o=who(id);return T(id)?`${o.name} 老師`:label(o);};
+/* 點已入座的人＝把他整組抓起來換位置 */
+function startMove(id){
+  const o=who(id);if(!o)return;
+  const n=T(id)?1:Math.max(1,o.count||1);
+  setPick(id,true);
+  banner(`移動 ${fullName(id)}${n>1?`（${n} 位）`:''} — 點新的座位`);
 }
 
 /* ===================== 儲存 / 同步 ===================== */
@@ -660,6 +686,7 @@ function renderStage(){
         s.innerHTML=`<span class="sn">${i+1}</span>`;
         s.title=`${t.label}-${i+1}　空位${so?'（走道邊，優先給單人）':''}`;
       }
+      if(a&&a.pid===picked&&document.body.classList.contains('moving'))s.classList.add('from');
       el.appendChild(s);
     }
     w.appendChild(el);
@@ -753,7 +780,7 @@ function renderList(){
       right=pay+`<button class="act ghost" data-act="unseat" data-id="${p.id}">離席</button>`;
     }
     return `<div class="prow ${st}${picked===p.id?' picked':''}" data-id="${p.id}" style="--c:${c}"
-      ${st==='waiting'?'draggable="true"':''}>
+      ${st!=='none'?'draggable="true"':''}>
       <div class="pinfo"><div class="pname"><i></i>${label(p)}</div>
       <div class="pmeta">${meta.join('　·　')}</div></div>${right}</div>`;
   }).join('');
@@ -784,10 +811,15 @@ function wireList(){
     commit();
   });
   $$('#plist .prow[draggable]').forEach(r=>{
-    r.ondragstart=e=>{e.dataTransfer.setData('text/plain',r.dataset.id);e.dataTransfer.effectAllowed='move';};
+    const seated=()=>!!seatsOf(r.dataset.id).length;
+    r.ondragstart=e=>{e.dataTransfer.setData('text/plain',r.dataset.id);e.dataTransfer.effectAllowed='move';
+      if(seated())setPick(r.dataset.id,true);};
     r.onclick=()=>{
       if(picked===r.dataset.id){clearPick();hideBanner();}
-      else{
+      else if(seated()){
+        startMove(r.dataset.id);                 // 已入座＝改成換位置
+        if(window.innerWidth<=860)document.body.classList.remove('sheet');
+      }else{
         setPick(r.dataset.id);
         const p=P(picked);
         banner(`${label(p)}（${p.count||1} 位）— 點座位入座${suggestTxt(p.id)}`);
@@ -819,8 +851,9 @@ function renderTeachers(){
   $$('#tlist .prow').forEach(r=>r.onclick=()=>{
     const id=r.dataset.tid;
     if(picked===id){clearPick();hideBanner();}
-    else{setPick(id);
-      banner(`${T(id).branch||''} ${T(id).name} 老師 — 點座位補位`);
+    else{
+      if(seatsOf(id).length)startMove(id);        // 已入座＝改成換位置
+      else{setPick(id);banner(`${T(id).branch||''} ${T(id).name} 老師 — 點座位補位`);}
       if(window.innerWidth<=860)document.body.classList.remove('sheet');}
     renderTeachers();
   });
@@ -905,6 +938,13 @@ $('#clearTeach').onclick=()=>{
 function wireStage(){
   $$('#world .seat').forEach(s=>{
     const tid=s.dataset.tid, idx=+s.dataset.idx;
+    const occ=S.assign[key(tid,idx)];
+    if(occ&&!editing){                              // 已入座的人可以直接拖到別的位置
+      s.draggable=true;
+      s.ondragstart=e=>{e.dataTransfer.setData('text/plain',occ.pid);
+        e.dataTransfer.effectAllowed='move';startMove(occ.pid);};
+      s.ondragend=()=>{clearPick();hideBanner();};
+    }
     s.ondragover=e=>{if(!editing){e.preventDefault();s.classList.add('drop');}};
     s.ondragleave=()=>s.classList.remove('drop');
     s.ondrop=e=>{
@@ -926,14 +966,14 @@ function wireStage(){
       }
       const a=S.assign[key(tid,idx)];
       if(picked){
+        if(a&&a.pid===picked){clearPick();hideBanner();render();return;}  // 點回原位＝取消
         if(place(picked,tid,idx)){clearPick();hideBanner();commit();}
         return;
       }
       if(a){
-        const o=who(a.pid);
-        if(o&&confirm(`${o.name} 要離席嗎？`)){unseat(a.pid);commit();}
+        startMove(a.pid);
       }else{
-        toast('先在左側點一位待入座的家長或老師');
+        toast('先點一位待入座的家長／老師，或點座位上的人來換位置');
       }
     };
   });

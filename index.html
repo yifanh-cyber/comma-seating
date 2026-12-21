@@ -293,7 +293,8 @@ body.moving .seat.swapok::after{content:'⇄';position:absolute;top:0;right:3px;
   body.sheet .handle .arrow{transform:rotate(180deg)}
   .handle .wcount{background:var(--red);color:#fff;font-size:11px;font-weight:900;
     padding:2px 8px;border-radius:999px}
-  .legend{left:10px;bottom:10px;font-size:10px;padding:7px 10px;gap:8px;max-width:58vw}
+  /* 圖例要跟縮放鈕一樣墊高，不然打橫時會整個被下面的報到台抽屜蓋住 */
+  .legend{left:10px;bottom:74px;font-size:10px;padding:7px 10px;gap:8px;max-width:58vw}
   .zoomer{right:10px;bottom:74px}
   .plist{padding-bottom:30px}
   .tab{font-size:12.5px;padding:11px 2px}
@@ -1001,7 +1002,7 @@ function renderStage(){
   room.className='room';
   /* 平常只畫到真正有東西的範圍，白框才不會被畫面裁掉、看起來像沒顯示完；
      編輯版面時才畫完整的房間，不然不知道桌子能拖到哪 */
-  const rb=editing?{x:0,y:0,w:L.room.w,h:L.room.h}:contentBox();
+  const rb=viewBox();
   room.style.cssText=`left:${rb.x}px;top:${rb.y}px;width:${rb.w}px;height:${rb.h}px`;
   w.appendChild(room);
 
@@ -1080,7 +1081,22 @@ function renderStage(){
   applyView();
   wireStage();
 }
-const applyView=()=>$('#world').style.transform=`translate(${view.x}px,${view.y}px) scale(${view.z})`;
+/* 畫面要照顧的範圍：平常只看真正有東西的那一塊，編輯版面時才是整個房間 */
+const viewBox=()=>editing?{x:0,y:0,w:S.layout.room.w,h:S.layout.room.h}:contentBox();
+/* 不讓整張圖被滑出畫面外 —— 手機上輕輕一撥就整片空白，會以為資料不見了。
+   永遠留一塊內容在舞台裡，最糟也看得到邊角，手指再撥回來就好 */
+function clampView(){
+  const r=$('#stage').getBoundingClientRect();
+  if(!r.width||!r.height)return;
+  const b=viewBox(), w=b.w*view.z, h=b.h*view.z;
+  /* 畫面至少四成要是座位；圖比這還小的話就一格都不准滑出去 */
+  const kx=Math.min(w,r.width*.4), ky=Math.min(h,r.height*.4);
+  const x0=view.x+b.x*view.z, y0=view.y+b.y*view.z;
+  view.x+=Math.min(r.width-kx,Math.max(kx-w,x0))-x0;
+  view.y+=Math.min(r.height-ky,Math.max(ky-h,y0))-y0;
+}
+const applyView=()=>{clampView();
+  $('#world').style.transform=`translate(${view.x}px,${view.y}px) scale(${view.z})`;};
 
 function renderStats(){
   const total=S.layout.tables.reduce((a,t)=>a+t.seats,0);
@@ -1516,7 +1532,7 @@ function wireStage(){
 /* ===================== 畫布 縮放/平移（含雙指） ===================== */
 (function(){
   const st=$('#stage');
-  let drag=false,sx,sy,ox,oy;
+  let drag=false,moved=false,sx,sy,ox,oy;
   const pts=new Map(); let pinch=null;
 
   st.addEventListener('pointerdown',e=>{
@@ -1529,8 +1545,7 @@ function wireStage(){
       return;
     }
     if(e.target.closest('.table'))return;
-    drag=true;sx=e.clientX;sy=e.clientY;ox=view.x;oy=view.y;
-    st.setPointerCapture(e.pointerId);st.style.cursor='grabbing';
+    drag=true;moved=false;sx=e.clientX;sy=e.clientY;ox=view.x;oy=view.y;
   });
   st.addEventListener('pointermove',e=>{
     if(pts.has(e.pointerId))pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -1545,9 +1560,15 @@ function wireStage(){
       view.z=nz;applyView();return;
     }
     if(!drag)return;
-    view.x=ox+(e.clientX-sx);view.y=oy+(e.clientY-sy);applyView();
+    const dx=e.clientX-sx, dy=e.clientY-sy;
+    /* 手指要真的移動 7px 才算拖曳，不然點一下的細微晃動就會把整張圖推走 */
+    if(!moved){
+      if(Math.hypot(dx,dy)<7)return;
+      moved=true;st.setPointerCapture(e.pointerId);st.style.cursor='grabbing';
+    }
+    view.x=ox+dx;view.y=oy+dy;applyView();
   });
-  const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;drag=false;st.style.cursor='';};
+  const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;drag=moved=false;st.style.cursor='';};
   st.addEventListener('pointerup',up);
   st.addEventListener('pointercancel',up);
 
@@ -1592,7 +1613,7 @@ function fit(){
   const mob=window.innerWidth<=860;
   const pad=mob?16:28;
   /* 編輯版面時要看得到整個房間，才知道桌子能拖到哪 */
-  const b=editing?{x:0,y:0,w:S.layout.room.w,h:S.layout.room.h}:contentBox();
+  const b=viewBox();
   const z=Math.min(2.2,(r.width-pad)/b.w,(r.height-pad-(mob?54:0))/b.h);
   view.z=z;
   view.x=(r.width-b.w*z)/2-b.x*z;
